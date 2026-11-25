@@ -30,8 +30,8 @@ def fetch(product, variable, init=None, target=None, region=None,
 | `verbose` | bool = True | Logging (also sets nuthatch logger level). |
 | `progress` | bool = True | tqdm progress bars. |
 | `cache` | bool = True | Route through the nuthatch cache. `False` calls the adapter directly, never touching the cache. |
-| `allow_partial` | bool = False | Multi-file adapters: `False` raises `RuntimeError` on any file failure; `True` returns what succeeded. |
-| `max_retries` | int = 3 | Transient-failure retries (HTTP, OPeNDAP, CCSR adapters). |
+| `allow_partial` | bool = False | Multi-file adapters: `False` raises `RuntimeError` on any file failure; `True` returns what succeeded. Daily `cpc_binary` products (`obs/arc2-daily`, `obs/rfe2-daily`) treat a day the server lacks as missing, not failed, either way: it is left out and listed in `ds.attrs["missing_dates"]`; with `True`, days that failed for other reasons are listed there too. |
+| `max_retries` | int = 3 | Transient-failure retries (HTTP, OPeNDAP, CCSR adapters, daily `cpc_binary`). |
 | `retry_backoff` | float = 1.0 | Backoff multiplier between retries. |
 | `request_interval` | float = 0.0 | Seconds between HTTP requests (each range read of a COG/TIF counts, not just each file). This is a **floor** — a per-product catalog value can raise it, a caller cannot undercut it. |
 | `reforecast` | bool = False | Fetch the on-the-fly hindcast suite (S2S: switches to the `s2s-reforecasts` collection). |

@@ -1,8 +1,11 @@
+import calendar
 import os
 import re
 import shutil
 import tempfile
 import zipfile
+from datetime import date, datetime, timedelta, timezone
+
 import xarray as xr
 from .base import AdapterBase
 from .._paths import get_tmpdir
@@ -17,6 +20,20 @@ NO_DOWNLOAD_FORMAT = frozenset({
     "s2s-forecasts",
     "s2s-reforecasts",
 })
+
+# Derived daily statistics, computed by CDS from the hourly reanalysis on request.
+# Their form.json (checked 2026-11-25) takes ONE year and ONE month per request
+# (single-choice widgets), a day list and three statistic keys (daily_statistic,
+# time_zone, frequency), and offers neither data_format nor download_format. The
+# adapter therefore sends one request per (year, month) and concatenates them;
+# the statistic keys come from the entry's `cds_request` block.
+DAILY_STATISTICS = frozenset({
+    "derived-era5-land-daily-statistics",
+})
+# Days behind today (UTC) the newest daily statistic is requested. On 2026-11-25
+# the collection's constraints.json listed 2026-11-19 as its newest day. A catalog
+# `latency_days` overrides it.
+_DAILY_LATENCY_DAYS = 6
 
 
 class CDSAdapter(AdapterBase):
@@ -81,6 +98,9 @@ class CDSAdapter(AdapterBase):
         # the collection routes through ECDS's working reforecast pipeline.
         if product_config.get("_reforecast") and dataset == "s2s-forecasts":
             dataset = "s2s-reforecasts"
+        if dataset in DAILY_STATISTICS:
+            return self._fetch_daily_statistics(client, product_config, var_cfg,
+                                                dataset, date_range, region, verbose)
 
         request = {
             "variable": var_cfg["native_name"],
@@ -309,6 +329,92 @@ class CDSAdapter(AdapterBase):
             # pointing at this temp file, which gets cleaned up by macOS and
             # breaks the cache across sessions (issue #24).
             return ds
+        finally:
+            try:
+                os.unlink(download_path)
+            except OSError:
+                pass
+            if extract_dir is not None:
+                shutil.rmtree(extract_dir, ignore_errors=True)
+
+    def _fetch_daily_statistics(self, client, product_config, var_cfg, dataset,
+                                date_range, region, verbose, today=None):
+        """One request per (year, month) for a DAILY_STATISTICS collection.
+
+        Days run from the 1st to the month's end, stopping ``latency_days``
+        before today (UTC) so the current month asks only for what exists.
+        Months are pruned by ``init_months`` (fetch(months=...)). Without a
+        range, the month holding the newest available day.
+        """
+        today = today or datetime.now(timezone.utc).date()
+        latest = today - timedelta(days=int(product_config.get("latency_days",
+                                                               _DAILY_LATENCY_DAYS)))
+        months = product_config.get("init_months")
+        if date_range:
+            years = range(int(date_range[0]), int(date_range[1]) + 1)
+            months = months or range(1, 13)
+        else:
+            years = [latest.year]
+            months = months or [latest.month]
+        fixed = dict(product_config.get("cds_request") or {})
+        parts = []
+        for y in years:
+            for m in sorted(months):
+                days = [d for d in range(1, calendar.monthrange(y, m)[1] + 1)
+                        if date(y, m, d) <= latest]
+                if not days:
+                    continue
+                request = {
+                    "variable": [var_cfg["native_name"]],
+                    "year": str(y),
+                    "month": f"{m:02d}",
+                    "day": [f"{d:02d}" for d in days],
+                    **fixed,
+                }
+                if region:
+                    lat_s, lat_n, lon_w, lon_e = region
+                    request["area"] = [lat_n, lon_w, lat_s, lon_e]
+                if verbose:
+                    print(f"[acmaddl:cds] request dataset={dataset} {y}-{m:02d} "
+                          f"days={len(days)}")
+                parts.append(self._retrieve_open(client, dataset, request, verbose))
+        if not parts:
+            raise ValueError(
+                f"{dataset}: nothing to request for {date_range} (months "
+                f"{product_config.get('init_months')}); the newest available day "
+                f"is about {latest}.")
+        if len(parts) == 1:
+            return parts[0]
+        tdim = "valid_time" if "valid_time" in parts[0].dims else "time"
+        return xr.concat(parts, dim=tdim)
+
+    @staticmethod
+    def _retrieve_open(client, dataset, request, verbose):
+        """Retrieve one request to scratch, open it (zip or bare NetCDF), load, clean up."""
+        tmpdir = get_tmpdir()
+        with tempfile.NamedTemporaryFile(suffix=".nc", delete=False, dir=tmpdir) as tmp:
+            download_path = tmp.name
+        extract_dir = None
+        try:
+            client.retrieve(dataset, request, download_path)
+            if verbose:
+                print("[acmaddl:cds] download complete")
+            paths = [download_path]
+            if zipfile.is_zipfile(download_path):
+                extract_dir = tempfile.mkdtemp(prefix="acmaddl_cds_", dir=tmpdir)
+                with zipfile.ZipFile(download_path) as zf:
+                    zf.extractall(extract_dir)
+                paths = sorted(os.path.join(extract_dir, f)
+                               for f in os.listdir(extract_dir) if f.endswith(".nc"))
+                if not paths:
+                    raise RuntimeError(
+                        f"CDS returned a zip with no .nc files: {os.listdir(extract_dir)}")
+            if len(paths) == 1:
+                with xr.open_dataset(paths[0], decode_timedelta=False) as opened:
+                    return opened.load()
+            with xr.open_mfdataset(paths, decode_timedelta=False,
+                                   combine="by_coords") as opened:
+                return opened.load()
         finally:
             try:
                 os.unlink(download_path)
