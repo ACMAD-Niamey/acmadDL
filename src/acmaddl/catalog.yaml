@@ -1080,6 +1080,51 @@ obs/chirps-v3-dekad-prelim:
     temporal: dekad
   notes: "CHIRPS v3.0 PRELIMINARY calendar-dekad GeoTIFFs (~1-dekad lag). Use for the current season; splice onto obs/chirps-v3-dekad-tif for the completed record."
 
+# CHIRPS v3 pentad GeoTIFFs (0.05°), one raster per pentad: the pentad counterpart
+# of the dekad tif/prelim pair above. `{pentad}` (1..6, the slices starting day
+# 1/6/11/16/21/26; pentad 6 runs to month end) is templated by the http adapter,
+# which stamps each raster with its start date. Final (gauge-corrected) stream.
+obs/chirps-v3-pentad-tif:
+  adapter: http
+  source_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/pentads/global/tifs/"
+  file_pattern: "chirps-v3.0.{year}.{month:02d}.{pentad}.tif"
+  format: tif
+  request_interval: 3.0   # seconds between HTTP requests; 1 s spacing drew HTTP 429 (see CHIRPS notes)
+  variables:
+    precip:
+      native_name: precip
+      units: "mm"          # 5-day pentad accumulation
+      target_units: "mm"
+      fill_value: -9999
+  grid:
+    lat_res: 0.05
+    lon_res: 0.05
+    hindcast_range: [1981, 2026]   # final stream is ~1-month-lagged; fetch the current year with allow_partial=True
+    temporal: pentad
+  notes: "CHIRPS v3.0 pentad GeoTIFFs (range-readable). Final stream; for the near-real-time tail use obs/chirps-v3-pentad-prelim."
+
+# Preliminary near-real-time pentad stream (~1-pentad lag), for the current season
+# before the final gauge-corrected product catches up. Same grid and format as
+# the final tif pentad above, different source directory.
+obs/chirps-v3-pentad-prelim:
+  adapter: http
+  source_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/prelim/pentads/global/tifs/"
+  file_pattern: "chirps-v3.0.{year}.{month:02d}.{pentad}.tif"
+  format: tif
+  request_interval: 3.0   # seconds between HTTP requests; 1 s spacing drew HTTP 429 (see CHIRPS notes)
+  variables:
+    precip:
+      native_name: precip
+      units: "mm"
+      target_units: "mm"
+      fill_value: -9999
+  grid:
+    lat_res: 0.05
+    lon_res: 0.05
+    forecast_range: [2024, null]   # rolling near-real-time feed; not a fixed archive
+    temporal: pentad
+  notes: "CHIRPS v3.0 PRELIMINARY pentad GeoTIFFs (~1-pentad lag). Use for the current season; splice onto obs/chirps-v3-pentad-tif for the completed record."
+
 obs/chirps-v3-annual:
   adapter: http
   source_url: "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/annual/global/tifs/"
@@ -1587,6 +1632,31 @@ obs/era5-land-monthly:
     # 1950-present; declared through the last complete year.
     hindcast_range: [1950, 2025]
 
+obs/era5-land-daily:
+  adapter: cds
+  cds_dataset: "derived-era5-land-daily-statistics"
+  # Daily sibling of obs/era5-land-monthly: CDS computes the statistic from the
+  # hourly ERA5-Land record on request. That collection takes one year and one
+  # month per request, so the adapter sends one per (year, month) with the month's
+  # day list (stopping ~6 days before today) and these fixed keys. daily_mean over
+  # the 24 hourly values of each UTC day; time is stamped at 00:00 of that day.
+  cds_request:
+    daily_statistic: daily_mean
+    time_zone: "utc+00:00"
+    frequency: 1_hourly
+  variables:
+    temp:
+      native_name: 2m_temperature
+      short_name: t2m
+      units: K
+      target_units: C
+  grid:
+    lat_res: 0.1
+    lon_res: 0.1
+    # Reanalysis (observed) — coverage. Rolling: about six days behind real time.
+    hindcast_range: [1950, 2026]
+    temporal: daily
+
 # GFDL SPEAR / SPEARb (precip, temp, SST) via the Columbia CCSR successor (#14).
 #
 # PROVENANCE: mirror. CCSR (forecast.ccsr.columbia.edu) is an *aggregator* — the
@@ -1753,6 +1823,93 @@ obs/tamsat:
     temporal: monthly
   notes: "TAMSAT v3.1 monthly RFE (Reading), JASMIN public. Land-only; coarsen for CCA."
 
+# TAMSAT v3.1 pentad and dekad totals and their anomalies (same 0.0375deg land-only
+# grid and JASMIN server as obs/tamsat), one NetCDF per period. Each file holds one
+# step stamped at the period END (Oct dk1 -> 2026-10-10); time_from_pattern restamps
+# it to the period START (dekads day 1/11/21, pentads 1/6/11/16/21/26) like every
+# other sub-monthly product. TAMSAT days begin 06:15 UTC. A period posts the day
+# after it ends. Anomalies are mm departures from the 1983-2012 climatology.
+# _FillValue -9999 is declared upstream (masked on open); fill_value is a backstop.
+obs/tamsat-pentad:
+  adapter: http
+  source_url: "https://gws-access.jasmin.ac.uk/public/tamsat/rfe/data/v3.1/pentadal"
+  file_pattern: "{year}/{month:02d}/rfe{year}_{month:02d}-pt{pentad}.v3.1.nc"
+  format: netcdf
+  time_from_pattern: true
+  request_interval: 0.5
+  variables:
+    precip:
+      native_name: rfe
+      units: "mm"          # 5-day total (pentad 6 runs to month end)
+      target_units: "mm"
+      fill_value: -9999
+  grid:
+    lat_res: 0.0375
+    lon_res: 0.0375
+    hindcast_range: [1983, 2026]   # rolling, ~1-day lag; fetch the current month with allow_partial=True
+    temporal: pentad
+  notes: "TAMSAT v3.1 pentad RFE totals (mm), JASMIN public. Land-only; time = pentad start."
+
+obs/tamsat-dekad:
+  adapter: http
+  source_url: "https://gws-access.jasmin.ac.uk/public/tamsat/rfe/data/v3.1/dekadal"
+  file_pattern: "{year}/{month:02d}/rfe{year}_{month:02d}-dk{dekad}.v3.1.nc"
+  format: netcdf
+  time_from_pattern: true
+  request_interval: 0.5
+  variables:
+    precip:
+      native_name: rfe
+      units: "mm"          # 10-day total (dekad 3 runs to month end)
+      target_units: "mm"
+      fill_value: -9999
+  grid:
+    lat_res: 0.0375
+    lon_res: 0.0375
+    hindcast_range: [1983, 2026]   # rolling, ~1-day lag; fetch the current month with allow_partial=True
+    temporal: dekad
+  notes: "TAMSAT v3.1 calendar-dekad RFE totals (mm), JASMIN public. Land-only; time = dekad start."
+
+obs/tamsat-pentad-anomaly:
+  adapter: http
+  source_url: "https://gws-access.jasmin.ac.uk/public/tamsat/rfe/data/v3.1/pentadal-anomalies"
+  file_pattern: "{year}/{month:02d}/rfe{year}_{month:02d}-pt{pentad}_anom.v3.1.nc"
+  format: netcdf
+  time_from_pattern: true
+  request_interval: 0.5
+  variables:
+    precip:
+      native_name: rfe
+      units: "mm"          # anomaly vs the 1983-2012 pentad climatology
+      target_units: "mm"
+      fill_value: -9999
+  grid:
+    lat_res: 0.0375
+    lon_res: 0.0375
+    hindcast_range: [1983, 2026]   # rolling, ~1-day lag; fetch the current month with allow_partial=True
+    temporal: pentad
+  notes: "TAMSAT v3.1 pentad RFE ANOMALY (mm vs 1983-2012), JASMIN public. Land-only; time = pentad start."
+
+obs/tamsat-dekad-anomaly:
+  adapter: http
+  source_url: "https://gws-access.jasmin.ac.uk/public/tamsat/rfe/data/v3.1/dekadal-anomalies"
+  file_pattern: "{year}/{month:02d}/rfe{year}_{month:02d}-dk{dekad}_anom.v3.1.nc"
+  format: netcdf
+  time_from_pattern: true
+  request_interval: 0.5
+  variables:
+    precip:
+      native_name: rfe
+      units: "mm"          # anomaly vs the 1983-2012 dekad climatology
+      target_units: "mm"
+      fill_value: -9999
+  grid:
+    lat_res: 0.0375
+    lon_res: 0.0375
+    hindcast_range: [1983, 2026]   # rolling, ~1-day lag; fetch the current month with allow_partial=True
+    temporal: dekad
+  notes: "TAMSAT v3.1 calendar-dekad RFE ANOMALY (mm vs 1983-2012), JASMIN public. Land-only; time = dekad start."
+
 # CPC Merged Analysis of Precipitation (CMAP), standard gauge+satellite merge —
 # the natively-served NetCDF member of the CPC merged-precip lineage that ACMAD's
 # IRIDL-only CAMS-OPI belongs to. NOAA PSL THREDDS/OpenDAP (whole-file), 2.5deg
@@ -1816,6 +1973,79 @@ obs/cams-opi:
     alternative. Regrid to the forecast grid is a linear interp (grid_res=/regrid_to=);
     ACMAD upsamples 2.5->0.5deg server-side (area-weighted), a minor interpolation-path
     difference.
+
+# NOAA CPC Africa daily rainfall (FEWS NET), same raw big-endian binary family as
+# obs/cams-opi but one gzipped file per DAY: a single float32 field (file size
+# 751*801*4 bytes, checked for both), 0.1deg, lon -20..55 x lat -40..40, rows
+# south->north, UNDEF -999. Grid verified 2026-11-25 against CPC's own GeoTIFF of
+# the same day (bitwise identical over all 601,551 cells, ARC2 and RFE2). A day
+# runs 06Z-06Z from the file's date; time is stamped with that date.
+# A day missing upstream is skipped and listed in ds.attrs["missing_dates"]: ARC2
+# has every file but marks its missing days (ARC2_missing_dates.txt) as all -999;
+# RFE2 lacks three files (2004-07-24, 2007-11-13, 2019-06-16 as of 2026-11-25).
+obs/arc2-daily:
+  adapter: cpc_binary
+  source_url: "https://ftp.cpc.ncep.noaa.gov/fews/fewsdata/africa/arc2/bin"
+  file_pattern: "daily_clim.bin.{year}{month:02d}{day:02d}.gz"
+  max_workers: 2          # one small file per day; be gentle with the NOAA FTP mirror
+  binary:
+    nx: 751
+    ny: 801
+    x0: -20.0       # lon -20..55
+    dx: 0.1
+    y0: -40.0       # lat -40..40 (row 0 is the south edge)
+    dy: 0.1
+    n_fields: 1
+    dtype: ">f4"    # big-endian float32
+    undef: -999.0
+  variables:
+    precip:
+      native_name: precip
+      field_index: 0
+      units: "mm/day"     # 24-h total, 06Z-06Z
+      target_units: "mm/day"
+  grid:
+    lat_res: 0.1
+    lon_res: 0.1
+    hindcast_range: [1983, 2026]   # rolling, posted the following day
+    temporal: daily
+  notes: >-
+    NOAA CPC Africa Rainfall Climatology v2 (ARC2): daily 0.1deg satellite (3-hourly
+    GPI) + GTS gauge precip, 1983-present, homogeneous by design (no microwave
+    inputs), so it suits climatologies and anomalies. Sum days into pentads/dekads
+    downstream, checking ds.attrs["missing_dates"] for incomplete periods.
+
+obs/rfe2-daily:
+  adapter: cpc_binary
+  source_url: "https://ftp.cpc.ncep.noaa.gov/fews/fewsdata/africa/rfe2/bin"
+  file_pattern: "all_products.bin.{year}{month:02d}{day:02d}.gz"
+  max_workers: 2          # one small file per day; be gentle with the NOAA FTP mirror
+  binary:
+    nx: 751
+    ny: 801
+    x0: -20.0       # lon -20..55
+    dx: 0.1
+    y0: -40.0       # lat -40..40 (row 0 is the south edge)
+    dy: 0.1
+    n_fields: 1     # one field despite the "all_products" name (751*801*4 bytes)
+    dtype: ">f4"    # big-endian float32
+    undef: -999.0
+  variables:
+    precip:
+      native_name: precip
+      field_index: 0
+      units: "mm/day"     # 24-h total, 06Z-06Z
+      target_units: "mm/day"
+  grid:
+    lat_res: 0.1
+    lon_res: 0.1
+    hindcast_range: [2001, 2026]   # rolling, posted the following day
+    temporal: daily
+  notes: >-
+    NOAA CPC African Rainfall Estimate v2 (RFE2): daily 0.1deg GTS gauge + GPI +
+    passive-microwave (SSM/I, AMSU) precip, 2001-present. The operational FEWS NET
+    estimate; its inputs changed over time, so prefer obs/arc2-daily for
+    climatologies. CPC notes some 2005 pixels exceed 300 mm/day.
 # GPCC monthly gauge analyses from DWD's open-data server. Two streams of the same
 # 1deg product: monitoring_v2020 is the quality-controlled analysis (1982-, ~2-month
 # lag) and first_guess is the near-real-time estimate (~1-month lag). Gauge-only, so

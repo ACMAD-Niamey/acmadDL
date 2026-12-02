@@ -103,6 +103,22 @@ def season_to_months(code):
     return (s, e)
 
 
+# How far back a daily feed's window may end and still be re-fetched each day
+# (see the cache-key note in fetch()): comfortably past the 1-6 day publication lag.
+_DAILY_FEED_MARGIN_DAYS = 10
+
+
+def _is_daily_feed(config):
+    """True for a daily observation feed whose fetch stops at its newest published
+    day: a daily cpc_binary product or a CDS daily-statistics collection."""
+    if config.get("adapter") == "cpc_binary":
+        return "{day" in str(config.get("file_pattern", ""))
+    if config.get("adapter") == "cds":
+        from .adapters.cds import DAILY_STATISTICS
+        return config.get("cds_dataset") in DAILY_STATISTICS
+    return False
+
+
 def _log(verbose, msg):
     if verbose:
         print(f"[acmaddl] {msg}")
@@ -250,12 +266,16 @@ def fetch(product, variable, init=None, target=None, region=None,
     allow_partial=False (default): adapters that fetch multiple files raise
     if any requested file fails, so partial results never reach the cache or
     downstream metrics. Set True to opt into best-effort behaviour (returns
-    whatever subset succeeded). Currently honoured by the HTTP adapter.
+    whatever subset succeeded). Currently honoured by the HTTP adapter and
+    the daily cpc_binary products (obs/arc2-daily, obs/rfe2-daily), where a
+    day the server does not have is never a failure: it is left out and named
+    in ds.attrs["missing_dates"].
 
     max_retries / retry_backoff: per-file retry budget for transient fetch
     failures (rate-limit responses, network blips). Each retry waits
     retry_backoff * 2**attempt seconds with jitter. Set max_retries=0 to
-    disable. Currently honoured by the HTTP adapter.
+    disable. Currently honoured by the HTTP adapter and the daily cpc_binary
+    products.
 
     request_interval: minimum seconds between successive HTTP requests of the
     pull (shared across worker threads). For whole-file downloads that is one
@@ -487,6 +507,23 @@ def fetch(product, variable, init=None, target=None, region=None,
         _year_end = date_range[1] if date_range else _today.year
         if date_range is None or (_year_end >= _today.year and max(_months) >= _today.month):
             cache_init_date = _today.isoformat()
+    # The daily feeds clipped to their newest published day (obs/arc2-daily,
+    # obs/rfe2-daily, obs/era5-land-daily) have the same problem, and their newest
+    # day trails today by one to six days, so last month's window is still filling
+    # in early this month. Any window ending within _DAILY_FEED_MARGIN_DAYS of today
+    # (UTC, the date their adapters clip to) gets today's date in its key.
+    elif init is None and _is_daily_feed(config):
+        import calendar as _calendar
+        from datetime import date as _date, datetime as _dt, timedelta as _td, timezone as _tz
+        _today = _dt.now(_tz.utc).date()
+        _months = config.get("init_months") or list(range(1, 13))
+        if date_range is None:
+            cache_init_date = _today.isoformat()
+        else:
+            _y, _m = int(date_range[1]), max(_months)
+            _end = _date(_y, _m, _calendar.monthrange(_y, _m)[1])
+            if _end >= _today - _td(days=_DAILY_FEED_MARGIN_DAYS):
+                cache_init_date = _today.isoformat()
 
     # A non-default forecast_type selects a different set of members from the
     # same product/variable/init/region, so it must fork the cache key or the
