@@ -52,6 +52,9 @@ A legacy MARS adapter exists as an S2S reforecast-only fallback (needs `~/.ecmwf
 |---|---|---|---|---|
 | `obs/era5` | reanalysis-era5-single-levels-monthly-means | temp, precip, sst | 0.25° | 1940-2025 |
 | `obs/era5-land-monthly` | reanalysis-era5-land-monthly-means | precip, temp, **pev** | 0.1° | 1950-2025 (no sst) |
+| `obs/era5-land-daily` | derived-era5-land-daily-statistics | temp (daily mean, °C) | 0.1° | 1950-present (~6-day lag) |
+
+`obs/era5-land-daily` is the daily mean of the 24 hourly 2 m temperatures of each UTC day, computed by CDS on request (`daily_statistic: daily_mean`, `time_zone: utc+00:00`, `frequency: 1_hourly`, from the entry's `cds_request` block). That collection takes one year and one month per request, so the adapter sends one request per (year, month) and concatenates them; a multi-year pull is many CDS jobs, each queued separately (verified 2026-11-25: one month over a Kenya box was queued ~1.5 min and computed ~2 min). The current month is requested only up to 6 days before today (UTC). `time` is stamped at 00:00 of each day; aggregate to dekads downstream.
 
 ## CHIRPS native (UCSB, `http` adapter) — no credentials, heavily rate-limited
 
@@ -65,9 +68,11 @@ All precip-only, 0.05°, `fill_value: -9999`:
 | `obs/chirps-v2-dekad` / `obs/chirps-v3-dekad` | COG | dekad |
 | `obs/chirps-v3-dekad-tif` | TIF (range-readable) | dekad — **final** gauge-corrected stream, 1981-~2025 |
 | `obs/chirps-v3-dekad-prelim` | TIF | dekad — **preliminary** near-real-time (~1-dekad lag), rolling `forecast_range: [2024, null]` |
+| `obs/chirps-v3-pentad-tif` | TIF (range-readable) | pentad — **final** gauge-corrected stream, 1981-present (~1-month lag) |
+| `obs/chirps-v3-pentad-prelim` | TIF | pentad — **preliminary** near-real-time (~1-pentad lag), rolling `forecast_range: [2024, null]` |
 | `obs/chirps-v2-annual` / `obs/chirps-v3-annual` | TIF | annual |
 
-`obs/chirps-v3-dekad-tif` and `-prelim` are 0.05° calendar-dekad GeoTIFF streams (`request_interval: 3.0`, `fill_value: -9999`, precip in `mm` per 10-day dekad). The tif stream is the completed, gauge-corrected archive; the prelim stream fills the current-season tail before the final product catches up. Splice prelim onto the tif stream (prelim for the trailing dekads, tif for everything settled) for a continuous near-real-time record.
+`obs/chirps-v3-dekad-tif` / `-prelim` and `obs/chirps-v3-pentad-tif` / `-prelim` are 0.05° GeoTIFF streams, one raster per calendar dekad or pentad, stamped at the period start (dekads day 1/11/21; pentads 1/6/11/16/21/26, pentad 6 running to month end), with `request_interval: 3.0`, `fill_value: -9999` and precip in `mm` per period. In each pair the tif stream is the completed, gauge-corrected archive; the prelim stream fills the current-season tail before the final product catches up. Splice prelim onto the tif stream (prelim for the trailing periods, tif for everything settled) for a continuous near-real-time record. Verified 2026-11-25: one prelim pentad (2026-11 pentad 4, Africa box) took 104 s through the paced range reader, stamped `2026-11-16`, ocean masked to NaN.
 
 `data.chc.ucsb.edu` enforces two per-IP limits, published in CHC's own downloader ([chc-ucsb/chc-data-download](https://github.com/chc-ucsb/chc-data-download), "Downloading Politely"): clients that keep sending more than **about 2 requests/second** (directory listings included) are **blocked for several hours**, and more than 20 open connections get HTTP 429. CHC asks for about 1 request/second in total, from one connection. The limits count everything behind the same public IP. The catalog sets `request_interval: 3.0` on the COG/TIF entries, and `1.0` with `max_workers: 2` on the NetCDF ones. For COG/TIF the interval spaces each range request (acmadDL reads these with its own paced reader, a few requests per file, not GDAL's `/vsicurl/`, which sent ~60 unpaced requests per file). The server also sends plain HTTP 429s well below the published rate (seen 2026-11-12 at spacings from 1 s to 30 s, cause unknown); acmadDL waits each one out (15, 30, 60 s) and carries on at up to one request per 10 s, so a pull can take much longer than the file count suggests. A 403, a persistent 429 or no answer raises `ServerBlockedError` and stops the pull. Native pentad/dekad/annual keep `mm` totals rather than `mm/day`.
 
@@ -107,8 +112,27 @@ Two things bound a request, and both are needed (probe-verified 2026-09-02):
 | Product | Variable | Native → canonical | Resolution | Coverage | Notes |
 |---|---|---|---|---|---|
 | `obs/tamsat` | precip | `rfe` → precip, **mm/month** | 0.0375° monthly | ~1983-2025 | TAMSAT v3.1 monthly rainfall estimate (Reading), one NetCDF per (year, month) on JASMIN's public server (`request_interval: 0.5`, `fill_value: -999`). **Africa land-only.** |
+| `obs/tamsat-pentad` | precip | `rfe` → precip, **mm** per pentad | 0.0375° pentad | 1983-present (~1-day lag) | One NetCDF per pentad (`pentadal/{year}/{month}/rfe{year}_{month}-pt{1..6}.v3.1.nc`). |
+| `obs/tamsat-dekad` | precip | `rfe` → precip, **mm** per dekad | 0.0375° dekad | 1983-present (~1-day lag) | One NetCDF per dekad (`dekadal/.../rfe{year}_{month}-dk{1..3}.v3.1.nc`). |
+| `obs/tamsat-pentad-anomaly` | precip | `rfe` → precip, **mm anomaly** | 0.0375° pentad | 1983-present (~1-day lag) | Departure from TAMSAT's 1983-2012 pentad climatology (`pentadal-anomalies/`). |
+| `obs/tamsat-dekad-anomaly` | precip | `rfe` → precip, **mm anomaly** | 0.0375° dekad | 1983-present (~1-day lag) | Departure from TAMSAT's 1983-2012 dekad climatology (`dekadal-anomalies/`). |
 
 TAMSAT keeps `mm/month` totals (`target_units: mm/month`) rather than converting to `mm/day` — check `attrs["units"]` before mixing with rate-based products. The native grid is ~3.7M cells; coarsen (`grid_res=`/`regrid_to=`) before CCA or any dense operation.
+
+**Pentad/dekad time stamps.** Each TAMSAT pentad/dekad file holds one step stamped at the period **end** (Oct dekad 1 → `2026-10-10`, Oct pentad 6 → `2026-10-31`). The four entries set `time_from_pattern: true`, so acmadDL restamps each file to the period **start** (dekads day 1/11/21; pentads 1/6/11/16/21/26), the convention every sub-monthly acmadDL product uses. TAMSAT days begin 06:15 UTC. The files declare `_FillValue -9999` (masked on open; the entries also set `fill_value: -9999`) and carry `rfe_filled` beside `rfe`, which passes through unused. A period posts the day after it ends, so a fetch of the current month needs `allow_partial=True` for the periods not yet published.
+
+## NOAA CPC Africa daily rainfall (`cpc_binary` adapter, CPC FTP over HTTPS) — no credentials
+
+The FEWS NET daily estimates CPC publishes as raw big-endian float32 binaries, the same family `obs/cams-opi` (CAMS-OPI v0208, monthly, 2.5°, field 3 of 7) is read from, but one gzipped file per **day** holding a single field.
+
+| Product | Variable | Native → canonical | Resolution | Coverage | Notes |
+|---|---|---|---|---|---|
+| `obs/arc2-daily` | precip | field 0 → precip, mm/day | 0.1° daily | 1983-present (~1-day lag) | Africa Rainfall Climatology v2: 3-hourly GPI + GTS gauges only, homogeneous by design — the one for climatologies and anomalies. |
+| `obs/rfe2-daily` | precip | field 0 → precip, mm/day | 0.1° daily | 2001-present (~1-day lag) | Operational Rainfall Estimate v2: gauges + GPI + SSM/I + AMSU. Inputs changed over time; CPC warns some 2005 pixels exceed 300 mm/day. |
+
+Both: 751 × 801 cells, lon -20..55, lat -40..40, rows stored south to north, missing = -999 → NaN. Each day runs 06Z-06Z starting on the file's date; `time` is that date. Georeferencing verified 2026-11-25: the 2026-10-15 grids of both products read through `acmaddl.fetch` are bitwise identical, cell for cell (601,551 cells), to CPC's own GeoTIFFs of that day (`.../arc2/geotiff/africa_arc.YYYYMMDD.tif.zip`, `.../rfe2/geotiff/africa_rfe.YYYYMMDD.tif.zip`).
+
+**Missing days are left out, not fatal.** A daily fetch enumerates every day of the requested years (pruned by `months=`), never past yesterday (UTC); without `hindcast` it returns the trailing 10 days. A day the server lacks (HTTP 404, a tiny body) or whose grid is entirely -999 is skipped and listed in `ds.attrs["missing_dates"]` (ISO strings), so `ds.sizes["time"] + len(ds.attrs["missing_dates"])` is always the number of days asked for. Check it before summing days into a pentad or dekad. ARC2 publishes a file for every date but marks its missing days (listed in `ARC2_missing_dates.txt`, e.g. 20 of the 31 days of January 1983) as all -999; RFE2 has three dates with no file at all (2004-07-24, 2007-11-13, 2019-06-16, as of 2026-11-25). Any other failure (timeout, 5xx) is retried (`max_retries`) and then raises, unless `allow_partial=True`, which lists that day as missing too. Downloads run two at a time (`max_workers: 2`); each file is ~0.25-0.65 MB gzipped (a month took ~25-35 s on 2026-11-25). Each day is cropped to `region` as it arrives, but an uncropped year is ~0.9 GB in memory, so pass a region for long pulls. `missing_dates` is a list in memory; written to NetCDF, a one-element list reads back as a plain string.
 
 ## GPCC gauge analyses (`http` adapter, DWD open data) — no credentials
 
@@ -222,3 +246,7 @@ Two `http`-adapter keys are worth knowing:
 - **`*` in `file_pattern`** — resolved against the server's directory listing, for filenames carrying something unpredictable (NCEI's processing-date suffix). No match raises `FileNotFoundError`; several matches take the lexically greatest name.
 
 A `.gz` URL is gunzipped automatically — no key needed, since the suffix is unambiguous.
+
+`cpc_binary` entries describe the raw grid in a `binary` block (`nx`, `ny`, `x0`, `dx`, `y0`, `dy`, `n_fields`, `dtype`, `undef`) and pick the field with the variable's `field_index`. A `{day:02d}` field in `file_pattern` makes the entry daily (see the NOAA CPC section).
+
+`cds` entries on a `DAILY_STATISTICS` collection (`derived-era5-land-daily-statistics`) take a `cds_request` block of fixed request keys (`daily_statistic`, `time_zone`, `frequency`) and an optional `latency_days` (default 6).

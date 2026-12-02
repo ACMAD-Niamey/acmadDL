@@ -268,12 +268,14 @@ ws.skills(kind="transforms")                                       # what is ava
 | Product | Model / system | Host | Adapter | Variables | Cadence | Members (F/H) | Hindcast | Forecast |
 |---|---|---|---|---|---|---|---|---|
 | `obs/era5` | - | Copernicus CDS | `cds` | temp, precip, sst | monthly | - | 1940–2025 | - |
+| `obs/era5-land-daily` | - | Copernicus CDS | `cds` | temp | daily | - | 1950–2026 | - |
 | `obs/era5-land-monthly` | - | Copernicus CDS | `cds` | precip, temp, pev | monthly | - | 1950–2025 | - |
 
 ### Observation
 
 | Product | Model / system | Host | Adapter | Variables | Cadence | Members (F/H) | Hindcast | Forecast |
 |---|---|---|---|---|---|---|---|---|
+| `obs/arc2-daily` | - | NOAA CPC | `cpc_binary` | precip | daily | - | 1983–2026 | - |
 | `obs/chirps-live-rhiza` | - | Rhiza/Sheerwater | `sheerwater` | precip | daily | - | - | - |
 | `obs/chirps-v2-annual` | - | UCSB CHC | `http` | precip | annual | - | 1981–2024 | - |
 | `obs/chirps-v2-daily` | - | UCSB CHC | `http` | precip | daily | - | 1981–2025 | - |
@@ -287,12 +289,19 @@ ws.skills(kind="transforms")                                       # what is ava
 | `obs/chirps-v3-dekad` | - | UCSB CHC | `http` | precip | dekad | - | 1981–2025 | - |
 | `obs/chirps-v3-monthly` | - | UCSB CHC | `http` | precip | monthly | - | 1981–2025 | - |
 | `obs/chirps-v3-pentad` | - | UCSB CHC | `http` | precip | pentad | - | 1981–2025 | - |
+| `obs/chirps-v3-pentad-prelim` | - | UCSB CHC | `http` | precip | pentad | - | - | 2024–present |
+| `obs/chirps-v3-pentad-tif` | - | UCSB CHC | `http` | precip | pentad | - | 1981–2026 | - |
 | `obs/ghcn` | - | Rhiza/Sheerwater | `sheerwater` | precip | monthly | - | 1981–2024 | - |
 | `obs/gpcc-first-guess` | - | DWD open data | `http` | precip | monthly | - | 2013–2026 | - |
 | `obs/gpcc-monitoring-v2020` | - | DWD open data | `http` | precip | monthly | - | 1982–2026 | - |
 | `obs/gpcp-v2-3` | - | NOAA NCEI | `http` | precip | monthly | - | 1979–2026 | - |
 | `obs/imerg` | - | Rhiza/Sheerwater | `sheerwater` | precip | monthly | - | 2000–2024 | - |
 | `obs/oisst-v2-highres` | - | NOAA PSL | `opendap` | sst | monthly | - | 1981–2026 | - |
+| `obs/rfe2-daily` | - | NOAA CPC | `cpc_binary` | precip | daily | - | 2001–2026 | - |
+| `obs/tamsat-dekad` | - | JASMIN (Reading) | `http` | precip | dekad | - | 1983–2026 | - |
+| `obs/tamsat-dekad-anomaly` | - | JASMIN (Reading) | `http` | precip (anomaly) | dekad | - | 1983–2026 | - |
+| `obs/tamsat-pentad` | - | JASMIN (Reading) | `http` | precip | pentad | - | 1983–2026 | - |
+| `obs/tamsat-pentad-anomaly` | - | JASMIN (Reading) | `http` | precip (anomaly) | pentad | - | 1983–2026 | - |
 
 For `nmme/cfsv2 †`, the model is still an active NMME member (live on CPC FTP); only its IRI Data Library access route is deprecated (IRIDL shutdown around October 2026), with no successor yet.
 
