@@ -1492,6 +1492,37 @@ obs/ersst-v5:
     the 1991-2020 WMO baseline used by ONI/RONI/IOD index verification. Latitude
     is stored north-to-south upstream; the adapter sorts it ascending.
 
+# ERSST v6 -- the successor to obs/ersst-v5, on the same NOAA PSL THREDDS server
+# with the same file layout (probed 2026-12-02: sst[time][lat=89][lon=180],
+# "days since 1800-1-1", degC, latitude north-to-south). v5 stays catalogued
+# beside it: the two are different reconstructions, so indices and baselines
+# computed from one are not interchangeable with the other.
+obs/ersst-v6:
+  adapter: opendap
+  source_url: "https://psl.noaa.gov/thredds/dodsC/Datasets/noaa.ersst.v6/sst.mnmean.nc"
+  url_template: "{base}"
+  decode_times: true      # ordinary "days since 1800-1-1", like v5
+  # Same grid and same server as v5, so the same truncation edge applies
+  # (see obs/ersst-v5): chunk well under 10 years.
+  max_request_years: 5
+  variables:
+    sst:
+      native_name: sst
+      units: degC        # as the file declares it
+      target_units: C    # acmaddl's canonical Celsius label (see _CONVERSIONS)
+  grid:
+    lat_res: 2.0
+    lon_res: 2.0
+    hindcast_range: [1954, 2026]
+    temporal: monthly
+  notes: >-
+    NOAA Extended Reconstructed SST v6, 2° monthly, 1850-present (catalogued
+    from 1954, like v5; the 19th-century record is sparse). Successor to
+    obs/ersst-v5 (Huang et al. 2025): the reconstruction method and the in-situ
+    inputs changed, so v6 values differ from v5 and the two should not be mixed
+    within one baseline or index series. Latitude is stored north-to-south
+    upstream; the adapter sorts it ascending.
+
 # NOAA OISST v2.1 high-resolution SST -- the 0.25deg sibling of obs/ersst-v5 (2deg).
 # NOAA PSL serves the whole 1981-present record BOTH as a single ~2.2 GB file over
 # plain HTTP (downloads.psl.noaa.gov) and over THREDDS/OPeNDAP. This entry uses

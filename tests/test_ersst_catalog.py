@@ -223,3 +223,58 @@ def test_ersst_supports_the_named_ocean_indices():
     assert abs(float(dmi.mean())) < 0.5
     # WIO is absolute SST, the quantity the >29 C threshold is about.
     assert 26.0 < float(wio.mean()) < 30.0
+
+
+# --- ERSST v6 ---------------------------------------------------------------
+# The successor to v5 on the same PSL server, with the same file layout. It is a
+# second catalogue entry, not a replacement: the reconstructions differ.
+
+V6_REGION = REGION
+
+
+def test_ersst_v6_entry_matches_v5_except_for_its_source():
+    v5, v6 = _catalog["obs/ersst-v5"], _catalog["obs/ersst-v6"]
+    assert v6["source_url"].endswith("/Datasets/noaa.ersst.v6/sst.mnmean.nc")
+    assert v6["source_url"] != v5["source_url"]
+    for key in ("adapter", "url_template", "decode_times", "variables"):
+        assert v6[key] == v5[key], key
+    assert v6["grid"]["lat_res"] == v5["grid"]["lat_res"] == 2.0
+    assert v6["grid"]["lon_res"] == v5["grid"]["lon_res"] == 2.0
+    assert v6["grid"]["temporal"] == "monthly"
+    assert "forecast_range" not in v6["grid"]
+
+
+def test_ersst_v6_declares_a_request_chunk_small_enough_for_the_psl_server():
+    """Same grid on the same server as v5, so the same ten-year truncation edge."""
+    assert _catalog["obs/ersst-v6"]["max_request_years"] < 10
+
+
+def test_ersst_v6_is_listed_by_the_public_catalogue():
+    assert "obs/ersst-v6" in acmaddl.catalog.list_products()
+    assert "sst" in acmaddl.catalog.info("obs/ersst-v6")["variables"]
+
+
+@pytest.mark.integration
+@pytest.mark.network
+def test_fetch_ersst_v6_monthly_sst():
+    """Guards the v6 PSL endpoint, the time decoding and the latitude ordering."""
+    ds = acmaddl.fetch(product="obs/ersst-v6", variable="sst",
+                       hindcast=(1991, 1992), region=V6_REGION, verbose=True)
+    assert "sst" in ds and ds.sizes["time"] == 24
+    assert ds["sst"].attrs["units"] == "C"
+    assert float(ds.lat[0]) < float(ds.lat[-1]), "latitude not sorted ascending"
+    assert 20.0 < float(ds["sst"].mean()) < 32.0
+
+
+@pytest.mark.integration
+@pytest.mark.network
+def test_ersst_v6_is_a_different_reconstruction_from_v5():
+    """Close to v5 but not the same values: guards against the v6 entry being
+    pointed at the v5 file."""
+    kw = dict(variable="sst", hindcast=(1991, 1992), region=V6_REGION,
+              verbose=False, progress=False)
+    v5 = acmaddl.fetch(product="obs/ersst-v5", **kw)["sst"]
+    v6 = acmaddl.fetch(product="obs/ersst-v6", **kw)["sst"]
+    diff = np.abs(v6.values - v5.values)
+    assert np.nanmax(diff) > 0.0
+    assert np.nanmean(diff) < 1.0
