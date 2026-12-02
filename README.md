@@ -287,6 +287,8 @@ ws.skills(kind="transforms")                                       # what is ava
 | `obs/chirps-v3-dekad` | - | UCSB CHC | `http` | precip | dekad | - | 1981–2025 | - |
 | `obs/chirps-v3-monthly` | - | UCSB CHC | `http` | precip | monthly | - | 1981–2025 | - |
 | `obs/chirps-v3-pentad` | - | UCSB CHC | `http` | precip | pentad | - | 1981–2025 | - |
+| `obs/ersst-v5` | - | NOAA PSL | `opendap` | sst | monthly | - | 1954–2026 | - |
+| `obs/ersst-v6` | - | NOAA PSL | `opendap` | sst | monthly | - | 1954–2026 | - |
 | `obs/ghcn` | - | Rhiza/Sheerwater | `sheerwater` | precip | monthly | - | 1981–2024 | - |
 | `obs/gpcc-first-guess` | - | DWD open data | `http` | precip | monthly | - | 2013–2026 | - |
 | `obs/gpcc-monitoring-v2020` | - | DWD open data | `http` | precip | monthly | - | 1982–2026 | - |

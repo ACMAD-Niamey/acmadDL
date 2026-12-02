@@ -97,10 +97,11 @@ Two things bound a request, and both are needed (probe-verified 2026-09-02):
 | Product | Variable | Native → canonical | Resolution | Coverage | Notes |
 |---|---|---|---|---|---|
 | `obs/ersst-v5` | sst | `sst` degC → C | 2.0° monthly | ~1954-present | NOAA Extended Reconstructed SST v5. Reference SST for the 1991-2020 WMO baseline (ONI/RONI/IOD verification). Latitude stored N→S upstream; the adapter sorts it ascending. |
+| `obs/ersst-v6` | sst | `sst` degC → C | 2.0° monthly | ~1954-present | NOAA Extended Reconstructed SST v6, the successor to `obs/ersst-v5` on the same PSL server, grid and file layout (upstream record starts 1850; catalogued from 1954 like v5). A different reconstruction (Huang et al. 2025), so values differ from v5 — do not mix the two within one baseline or index series. |
 | `obs/cmap` | precip | `precip` mm/day (native) | 2.5° monthly | ~1979-present | CPC Merged Analysis of Precipitation (gauge+satellite), the natively-served NetCDF sibling of the IRIDL-only CAMS-OPI. |
 | `obs/oisst-v2-highres` | sst | `sst` degC → C | 0.25° monthly | Sep 1981-present | NOAA OISST v2.1 (AVHRR-only high-res), the fine-grid sibling of `obs/ersst-v5`. PSL also publishes the whole record as one ~2.2 GB HTTP file; this entry deliberately uses OPeNDAP so requests are subset server-side. `max_request_years: 2`, further tightened by the response-size budget — a global month is ~1.04M cells, 64× ERSST's. Any region size works, global included. |
 
-**GOTCHA (SST land mask):** because the obs-chunk guard rejects all-NaN chunks, requesting a **land-only** bbox for `obs/ersst-v5` or `obs/oisst-v2-highres` (ocean-only SST fields) raises `DegenerateResponseError` — the chunk is legitimately all-NaN over land. Request an ocean-containing region.
+**GOTCHA (SST land mask):** because the obs-chunk guard rejects all-NaN chunks, requesting a **land-only** bbox for `obs/ersst-v5`, `obs/ersst-v6` or `obs/oisst-v2-highres` (ocean-only SST fields) raises `DegenerateResponseError` — the chunk is legitimately all-NaN over land. Request an ocean-containing region.
 
 ## TAMSAT (`http` adapter, JASMIN public) — no credentials
 
