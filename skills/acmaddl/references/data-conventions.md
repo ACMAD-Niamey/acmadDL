@@ -11,6 +11,7 @@
    - Forecast init: `S`, `forecast_reference_time`, `indexing_time` -> `init_time`
    - Forecast lead: `L`, `forecastMonth`, `forecast_period`, `step` -> `lead_time`
    - Ensemble: `M`, `number` -> `member`
+   Route-independent shape, applied right after the renames: a length-one vertical axis `Z` (the IRI Data Library serves NMME `tref` on a single 2 m level; CCSR does not) is dropped, and a float member axis whose labels are whole numbers (IRI: 1.0, 2.0, ...) is delivered as integers, so a product fetched through `source="iri"` and `source="ccsr"` has the same dims and the same `member` dtype.
 5. **Empty-member removal / `member_reduce`** (optional, catalog-driven) — products preserve populated native members. CFSv2 removes four structurally all-NaN trailing slots and returns its 24 usable members without averaging them. A separate `member_reduce` knob remains available for products whose public contract explicitly requests a subset reduction.
 6. **Variable rename** — `native_name` (or `short_name` fallback) -> canonical `precip`/`temp`/`sst`.
 7. **Deaccumulation** — if the catalog marks the variable `accumulated: true` and `lead_time` exists: `.diff("lead_time")` (CDS accumulated precip).

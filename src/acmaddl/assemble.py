@@ -22,8 +22,11 @@ def _canonicalize(da):
 
 def assemble(roster, variable, *, init, target, region=None, grid_res=None,
              regrid_to=None, seasonal=None, range_index=2, cache=True,
-             verbose=True, boundary="cover"):
+             verbose=True, boundary="cover", source="auto"):
     """Fan out `fetch` across a model roster and pair up hindcast/forecast.
+
+    source: passed to every `fetch` ("auto" = each product's fastest route;
+    a name such as "ccsr" or "iri" pins one host for the whole roster).
 
     roster: iterable of rows `(label, product, *ranges)` where each range is
     `(start, end)`. `range_index` selects which range tuple in the row to use
@@ -48,7 +51,8 @@ def assemble(roster, variable, *, init, target, region=None, grid_res=None,
 
     common = dict(init=init, target=target, region=region, grid_res=grid_res,
                   regrid_to=regrid_to, seasonal=seasonal, cache=cache,
-                  verbose=verbose, boundary=boundary, year_index=True)
+                  verbose=verbose, boundary=boundary, year_index=True,
+                  source=source)
     out = {}
     for row in roster:
         label, product = row[0], row[1]
