@@ -17,8 +17,12 @@ def test_alias_resolves_to_target_config():
         cfg = catalog.info("nmme/spear-hindcast")
     assert any(issubclass(x.category, DeprecationWarning) for x in w), "expected a deprecation warning"
     target = catalog.info("nmme/spear")
-    assert cfg["adapter"] == target["adapter"] == "ccsr"
+    # Both resolve through the product's default route (IRI since the `sources:`
+    # overlays); the CCSR route is still reachable by name.
+    assert cfg["adapter"] == target["adapter"] == "opendap"
+    assert cfg["source_name"] == target["source_name"] == "iri"
     assert cfg["source_url"] == target["source_url"]
+    assert catalog.info("nmme/spear-hindcast", "ccsr")["adapter"] == "ccsr"
     assert cfg["deprecated"] is True
     assert cfg["aliased_from"] == "nmme/spear-hindcast"
 

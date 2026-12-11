@@ -51,6 +51,7 @@
 #
 nmme/cfsv2:
   adapter: opendap
+  source_name: iri   # the only route: CCSR does not serve CFSv2
   split_streams: true
   append_streams: true
   notes: "Genuine NMME CFSv2 reforecast is currently only available via the IRI Data Library; hindcast 1982-2010 + real-time forecast are stitched via append_streams."
@@ -157,6 +158,42 @@ nmme/ccsm4:
     hindcast_members: 10
     hindcast_range: [1982, 2026]
     forecast_range: [2014, null]   # real-time, ongoing
+  # ---- routes -------------------------------------------------------------
+  # The top-level keys are the CCSR route. `sources.iri` is the IRI Data Library's
+  # copy of the same NMME delivery (no login needed for these datasets). Checked on
+  # the December 2026 cycle: the starts were on IRI the morning of the 8th (the NMME
+  # delivery day); CCSR, which mirrors the IRI ingest, still ended at November on
+  # the 8th and lagged a day or more in November too. `default_source: iri` is
+  # that observation; pass source="ccsr" to use the mirror.
+  # One combined series on IRI (S 1982-01 to the current month, 12 leads).
+  source_name: ccsr
+  default_source: iri
+  sources:
+    iri:
+      adapter: opendap
+      source_url: "https://iridl.ldeo.columbia.edu/SOURCES/.Models/.NMME/.COLA-RSMAS-CCSM4/.MONTHLY"
+      single_year_fetch: null   # IRI answers a region-cropped multi-year request in one piece
+      split_streams: null
+      variables:
+        precip:
+          native_name: prec
+          units: "mm/day"
+          target_units: "mm/day"   # same contract as the CCSR route
+        temp:
+          native_name: tref
+          units: K                 # IRI serves Kelvin_scale; normalize converts to C
+          target_units: C
+        sst:
+          native_name: sst
+          units: C
+          target_units: K
+      grid:
+        lat_res: 1.0
+        lon_res: 1.0
+        forecast_members: 10
+        hindcast_members: 10
+        hindcast_range: [1982, 2026]
+        forecast_range: [1982, null]
 
 # CESM1 (COLA-RSMAS): combined hindcast+forecast like CCSM4. Migrated from the
 # acc.ord S3 archive (nmme/cesm1-hindcast, now a deprecated alias) to CCSR.
@@ -191,6 +228,42 @@ nmme/cesm1:
     hindcast_members: 10
     hindcast_range: [1982, 2026]
     forecast_range: [2017, null]   # real-time, ongoing (start approx)
+  # ---- routes -------------------------------------------------------------
+  # The top-level keys are the CCSR route. `sources.iri` is the IRI Data Library's
+  # copy of the same NMME delivery (no login needed for these datasets). Checked on
+  # the December 2026 cycle: the starts were on IRI the morning of the 8th (the NMME
+  # delivery day); CCSR, which mirrors the IRI ingest, still ended at November on
+  # the 8th and lagged a day or more in November too. `default_source: iri` is
+  # that observation; pass source="ccsr" to use the mirror.
+  # One combined series on IRI (S 1982-01 to the current month, 12 leads).
+  source_name: ccsr
+  default_source: iri
+  sources:
+    iri:
+      adapter: opendap
+      source_url: "https://iridl.ldeo.columbia.edu/SOURCES/.Models/.NMME/.COLA-RSMAS-CESM1/.MONTHLY"
+      single_year_fetch: null   # IRI answers a region-cropped multi-year request in one piece
+      split_streams: null
+      variables:
+        precip:
+          native_name: prec
+          units: "mm/day"
+          target_units: "mm/day"   # same contract as the CCSR route
+        temp:
+          native_name: tref
+          units: K                 # IRI serves Kelvin_scale; normalize converts to C
+          target_units: C
+        sst:
+          native_name: sst
+          units: C
+          target_units: K
+      grid:
+        lat_res: 1.0
+        lon_res: 1.0
+        forecast_members: 10
+        hindcast_members: 10
+        hindcast_range: [1982, 2026]
+        forecast_range: [1982, null]
 
 nmme/geoss2s:
   adapter: ccsr
@@ -224,6 +297,46 @@ nmme/geoss2s:
     hindcast_members: 4
     hindcast_range: [1981, 2017]
     forecast_range: [2019, null]   # real-time, ongoing
+  # ---- routes -------------------------------------------------------------
+  # The top-level keys are the CCSR route. `sources.iri` is the IRI Data Library's
+  # copy of the same NMME delivery (no login needed for these datasets). Checked on
+  # the December 2026 cycle: the starts were on IRI the morning of the 8th (the NMME
+  # delivery day); CCSR, which mirrors the IRI ingest, still ended at November on
+  # the 8th and lagged a day or more in November too. `default_source: iri` is
+  # that observation; pass source="ccsr" to use the mirror.
+  # IRI streams: HINDCAST 1981-02..2017-01 (M=4), FORECAST 2017-02..2026-10 (M=10),
+  # 9 leads. The streams differ in M, so they are never stitched (no
+  # append_streams): 2017 routes to the forecast stream and the lone 2017-01
+  # hindcast start is unreachable, as on the CCSR route. No start after October
+  # 2026 on either host: GEOS-S2S-2 was retired in 2026.
+  source_name: ccsr
+  default_source: iri
+  sources:
+    iri:
+      adapter: opendap
+      source_url: "https://iridl.ldeo.columbia.edu/SOURCES/.Models/.NMME/.NASA-GEOSS2S/.{stream}/.MONTHLY"
+      single_year_fetch: null   # IRI answers a region-cropped multi-year request in one piece
+      split_streams: true
+      variables:
+        precip:
+          native_name: prec
+          units: "mm/day"
+          target_units: "mm/day"   # same contract as the CCSR route
+        temp:
+          native_name: tref
+          units: K                 # IRI serves Kelvin_scale; normalize converts to C
+          target_units: C
+        sst:
+          native_name: sst
+          units: C
+          target_units: K
+      grid:
+        lat_res: 1.0
+        lon_res: 1.0
+        forecast_members: 10
+        hindcast_members: 4
+        hindcast_range: [1981, 2016]
+        forecast_range: [2017, null]
 
 # --- c3s/* : Copernicus Climate Data Store (CDS) seasonal systems ---
 # PROVENANCE: original. The CDS is the official distribution channel for these
@@ -1706,6 +1819,45 @@ nmme/spear:
     hindcast_members: 15
     hindcast_range: [1991, 2020]
     forecast_range: [2021, null]   # real-time, ongoing (quarterly issuance since 2025)
+  # ---- routes -------------------------------------------------------------
+  # The top-level keys are the CCSR route. `sources.iri` is the IRI Data Library's
+  # copy of the same NMME delivery (no login needed for these datasets). Checked on
+  # the December 2026 cycle: the starts were on IRI the morning of the 8th (the NMME
+  # delivery day); CCSR, which mirrors the IRI ingest, still ended at November on
+  # the 8th and lagged a day or more in November too. `default_source: iri` is
+  # that observation; pass source="ccsr" to use the mirror.
+  # IRI streams: HINDCAST 1991-01..2020-12 (M=15), FORECAST 2020-12..2026-10 (M=30),
+  # every month present; the CCSR forecast stream has gaps (60 of 71 starts). The
+  # streams differ in M, so they are never stitched (no append_streams); 2020-12
+  # is in both and is served from the hindcast stream.
+  source_name: ccsr
+  default_source: iri
+  sources:
+    iri:
+      adapter: opendap
+      source_url: "https://iridl.ldeo.columbia.edu/SOURCES/.Models/.NMME/.GFDL-SPEAR/.{stream}/.MONTHLY"
+      single_year_fetch: null   # IRI answers a region-cropped multi-year request in one piece
+      split_streams: true
+      variables:
+        precip:
+          native_name: prec
+          units: "mm/day"
+          target_units: "mm/day"   # same contract as the CCSR route
+        temp:
+          native_name: tref
+          units: K                 # IRI serves Kelvin_scale; normalize converts to C
+          target_units: C
+        sst:
+          native_name: sst
+          units: C
+          target_units: K
+      grid:
+        lat_res: 1.0
+        lon_res: 1.0
+        forecast_members: 30
+        hindcast_members: 15
+        hindcast_range: [1991, 2020]
+        forecast_range: [2021, null]
 
 nmme/spear-hindcast:
   alias_of: "nmme/spear"   # deprecated: hindcast is the same product, hindcast stream
@@ -1781,6 +1933,45 @@ nmme/cansipsic4:
     hindcast_members: 40
     hindcast_range: [1990, 2024]
     forecast_range: [2024, null]   # real-time, ongoing
+  # ---- routes -------------------------------------------------------------
+  # The top-level keys are the CCSR route. `sources.iri` is the IRI Data Library's
+  # copy of the same NMME delivery (no login needed for these datasets). Checked on
+  # the December 2026 cycle: the starts were on IRI the morning of the 8th (the NMME
+  # delivery day); CCSR, which mirrors the IRI ingest, still ended at November on
+  # the 8th and lagged a day or more in November too. `default_source: iri` is
+  # that observation; pass source="ccsr" to use the mirror.
+  # IRI streams: HINDCAST 1990-01..2024-06, FORECAST 2024-07 onward (M=40 both);
+  # the ranges overlap at 2024 (month-granular split). SST is Kelvin on IRI for
+  # this model (Celsius for the others).
+  source_name: ccsr
+  default_source: iri
+  sources:
+    iri:
+      adapter: opendap
+      source_url: "https://iridl.ldeo.columbia.edu/SOURCES/.Models/.NMME/.CanSIPS-IC4/.{stream}/.MONTHLY"
+      single_year_fetch: null   # IRI answers a region-cropped multi-year request in one piece
+      split_streams: true
+      append_streams: true
+      variables:
+        precip:
+          native_name: prec
+          units: "mm/day"
+          target_units: "mm/day"   # same contract as the CCSR route
+        temp:
+          native_name: tref
+          units: K                 # IRI serves Kelvin_scale; normalize converts to C
+          target_units: C
+        sst:
+          native_name: sst
+          units: K
+          target_units: K
+      grid:
+        lat_res: 1.0
+        lon_res: 1.0
+        forecast_members: 40
+        hindcast_members: 40
+        hindcast_range: [1990, 2024]
+        forecast_range: [2024, null]
 
 nmme/cansipsic4-hindcast:
   alias_of: "nmme/cansipsic4"   # deprecated: hindcast is the same product, hindcast stream
