@@ -532,7 +532,9 @@ BoundaryArg = Annotated[Boundary, Field(
                 'and small regions).')]
 OptionsArg = Annotated[dict[str, Any] | None, Field(
     description="Any other acmaddl.fetch keyword: allow_partial, max_retries, retry_backoff, "
-                "request_interval, degenerate_attempts, region_buffer, format.")]
+                "request_interval, degenerate_attempts, region_buffer, format, source "
+                "(the host route for products served by more than one, e.g. "
+                "{\"source\": \"ccsr\"}; default \"auto\" = the fastest-publishing host).")]
 DestinationArg = Annotated[str | None, Field(
     description="Explicit output path (.nc, or s3://...). Default: a stable name derived from "
                 "the request under ACMADDL_MCP_WORKDIR, so repeating a request reuses the file.")]

@@ -297,7 +297,7 @@ def test_ccsr_forecast_paths_reachable(product):
     """The CCSR forecast endpoints are live (catalog source_url opens)."""
     from acmaddl import catalog
     from acmaddl.adapters import get_adapter
-    entry = catalog.info(product)
+    entry = catalog.info(product, "ccsr")
     result = get_adapter(entry["adapter"]).health_check(entry, probe_remote=True)
     assert result["healthy"] is True, result
 
@@ -316,7 +316,7 @@ def test_ccsr_temp_units_celsius_not_double_converted(product):
     from acmaddl import catalog
     from acmaddl.normalize import normalize
 
-    cfg = catalog.info(product)
+    cfg = catalog.info(product, "ccsr")      # the CCSR route (the default is IRI)
     assert cfg["adapter"] == "ccsr"
     # A raw CCSR temp field: physical Celsius values, no units attribute.
     raw = xr.Dataset(
@@ -345,10 +345,10 @@ from acmaddl import catalog as _catalog  # noqa: E402
 
 def test_ccsr_precipitation_is_declared_as_a_daily_rate():
     ccsr = [p for p in _catalog.list_products(include_deprecated=False)
-            if _catalog.info(p).get("adapter") == "ccsr"
-            and "precip" in (_catalog.info(p).get("variables") or {})]
+            if _catalog.sources(p).get("ccsr") == "ccsr"
+            and "precip" in (_catalog.info(p, "ccsr").get("variables") or {})]
     assert ccsr, "no CCSR precipitation products found"
     for pid in ccsr:
-        v = _catalog.info(pid)["variables"]["precip"]
+        v = _catalog.info(pid, "ccsr")["variables"]["precip"]
         assert v["units"] == "mm/day", f"{pid}: source units must be mm/day (server-declared)"
         assert v["target_units"] == "mm/day", f"{pid}: rates stay mm/day; year_index collapses to mm"

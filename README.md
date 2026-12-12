@@ -154,15 +154,20 @@ empty trailing slots exposed by the upstream endpoint.
 
 ### Seasonal forecast, NMME
 
-| Product | Model / system | Host | Adapter | Variables | Cadence | Members (F/H) | Hindcast | Forecast |
+| Product | Model / system | Host (`source=`, default first) | Adapter | Variables | Cadence | Members (F/H) | Hindcast | Forecast |
 |---|---|---|---|---|---|---|---|---|
-| `nmme/cansipsic4` | ECCC CanSIPS-IC4 | Columbia CCSR | `ccsr` | precip, temp, sst | monthly | 40 / 40 | 1990–2024 | 2024–present |
-| `nmme/ccsm4` | NCAR/COLA CCSM4 | Columbia CCSR | `ccsr` | precip, temp, sst | monthly | 10 / 10 | 1982–2026 | 2014–present |
-| `nmme/cesm1` | NCAR CESM1 | Columbia CCSR | `ccsr` | precip, temp, sst | monthly | 10 / 10 | 1982–2026 | 2017–present |
-| `nmme/geoss2s` | NASA GEOS-S2S | Columbia CCSR | `ccsr` | precip, temp, sst | monthly | 10 / 4 | 1981–2017 | 2019–present |
-| `nmme/spear` | GFDL SPEAR | Columbia CCSR | `ccsr` | precip, temp, sst | monthly | 30 / 15 | 1991–2020 | 2021–present |
+| `nmme/cansipsic4` | ECCC CanSIPS-IC4 | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 40 / 40 | 1990–2024 | 2024–present |
+| `nmme/ccsm4` | NCAR/COLA CCSM4 | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 10 / 10 | 1982–2026 | 2014–present |
+| `nmme/cesm1` | NCAR CESM1 | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 10 / 10 | 1982–2026 | 2017–present |
+| `nmme/geoss2s` | NASA GEOS-S2S | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 10 / 4 | 1981–2017 | 2019–Oct 2026 |
+| `nmme/spear` | GFDL SPEAR | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 30 / 15 | 1991–2020 | 2021–present |
 | `nmme/spearb` | GFDL SPEARb | Columbia CCSR | `ccsr` | sst | monthly | 30 / 15 | 1991–2020 | 2021–present |
-| `nmme/cfsv2` † | NCEP CFSv2 | IRI Data Library | `opendap` | precip, temp, sst | monthly | 28 / 28 | 1982–2010 | 2011–present |
+| `nmme/cfsv2` | NCEP CFSv2 | IRI Data Library (`iri`) | `opendap` | precip, temp, sst | monthly | 28 / 28 | 1982–2010 | 2011–present |
+
+Both hosts receive the same NMME delivery; IRI carries a cycle's starts on the
+delivery day and CCSR mirrors them a day or more later, so `fetch(source="auto")`
+(the default) reads IRI and `source="ccsr"` pins the mirror. The IRI NMME datasets
+need no login. See `catalog.sources(product)` and the `source` row in the API reference.
 
 ### Seasonal forecast, C3S
 
@@ -305,7 +310,7 @@ ws.skills(kind="transforms")                                       # what is ava
 | `obs/tamsat-pentad` | - | JASMIN (Reading) | `http` | precip | pentad | - | 1983–2026 | - |
 | `obs/tamsat-pentad-anomaly` | - | JASMIN (Reading) | `http` | precip (anomaly) | pentad | - | 1983–2026 | - |
 
-For `nmme/cfsv2 †`, the model is still an active NMME member (live on CPC FTP); only its IRI Data Library access route is deprecated (IRIDL shutdown around October 2026), with no successor yet.
+`nmme/cfsv2` is served only by the IRI Data Library (CCSR does not carry it); the IRI NMME datasets remained live past the October 2026 sunset once announced, and are now the default route for the whole NMME set.
 
 Output is always NetCDF (extensible to Zarr and GeoTIFF).
 

@@ -815,12 +815,16 @@ def test_ncei_entries_have_sst():
     # via normalize's (C, K) conversion.
     from acmaddl import catalog
     for product in ["nmme/ccsm4", "nmme/geoss2s"]:
-        cfg = catalog.info(product)
+        cfg = catalog.info(product, "ccsr")
         assert "sst" in cfg["variables"], f"{product} is missing sst variable block"
         sst = cfg["variables"]["sst"]
         assert sst["native_name"] == "tos"
         assert sst["units"] == "C"
         assert sst["target_units"] == "K"
+        # The IRI route keeps the pre-rename name and serves Celsius too; the
+        # delivered contract is K on both routes.
+        iri = catalog.info(product, "iri")["variables"]["sst"]
+        assert iri["native_name"] == "sst" and iri["target_units"] == "K"
 
 def test_normalize_sst_preserves_nan():
     import numpy as np
@@ -1138,7 +1142,7 @@ def test_ccsr_entries_wired_and_config_healthy():
     ccsr_entries = ["nmme/spear", "nmme/spear-hindcast", "nmme/spearb",
                     "nmme/spearb-hindcast", "nmme/cansipsic4", "nmme/cansipsic4-hindcast"]
     for product in ccsr_entries:
-        cfg = catalog.info(product)
+        cfg = catalog.info(product, "ccsr")
         assert cfg["adapter"] == "ccsr", f"{product} should use the ccsr adapter"
         assert cfg.get("pending_url") is not True, f"{product} is no longer pending"
         assert cfg.get("source_url"), f"{product} should have a CCSR source_url"
@@ -1281,4 +1285,5 @@ def test_catalog_flags_for_pushdown():
     assert cfsv2.get("deprecated") is False
     assert "deprecated_after" not in cfsv2
     for p in ("nmme/cansipsic4", "nmme/ccsm4", "nmme/spear"):
-        assert catalog.info(p).get("single_year_fetch") is True
+        assert catalog.info(p, "ccsr").get("single_year_fetch") is True
+        assert catalog.info(p, "iri").get("single_year_fetch") is None   # removed by the overlay

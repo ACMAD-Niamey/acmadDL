@@ -351,6 +351,18 @@ def normalize(ds, product_config, variable, region=None, geometry=None,
     if renames:
         ds = ds.rename(renames)
 
+    # Route-independent shape. The IRI Data Library serves NMME 2 m temperature
+    # (`tref`) with a length-one vertical axis `Z` that CCSR's copy does not have;
+    # a single level is not a dimension of the contract, so drop it. IRI also
+    # types the member axis as float (1.0, 2.0, ...) where CCSR uses integers;
+    # integral member labels are delivered as integers from every route.
+    if "Z" in ds.dims and ds.sizes["Z"] == 1:
+        ds = ds.isel(Z=0, drop=True)
+    if "member" in ds.coords and ds["member"].dtype.kind == "f":
+        m = ds["member"].values
+        if np.all(np.isfinite(m)) and np.array_equal(m, np.round(m)):
+            ds = ds.assign_coords(member=m.astype("int64"))
+
     # Some sources expose fixed-width member coordinates with structurally
     # empty trailing slots. Drop only members that are all-NaN across every
     # variable dimension; populated ensemble spread is preserved unchanged.

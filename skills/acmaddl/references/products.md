@@ -4,15 +4,17 @@ The catalog lives at `src/acmaddl/catalog.yaml`. Enumerate at runtime with `cata
 
 ## NMME seasonal models (`nmme/*`) — no credentials
 
-| Product | Adapter | Variables | Notes |
+| Product | Routes (`source=`; default first) | Variables | Notes |
 |---|---|---|---|
-| `nmme/cfsv2` | opendap (IRI DL) | precip, temp, sst | 1° global; split+append hindcast [1982-2011] / forecast [2011-now]; targeted precip rate converted to seasonal `mm`; 24 populated members preserved (4 all-NaN trailing slots removed) |
-| `nmme/ccsm4` | ccsr | precip, temp, sst | `single_year_fetch`; native names prcp/t2m/sst |
-| `nmme/cesm1` | ccsr | precip, temp, sst | `single_year_fetch`; hindcast [1982-2026], forecast [2017-now] |
-| `nmme/geoss2s` | ccsr | precip, temp, sst | split streams, `single_year_fetch`; forecast M=10, hindcast M=4 (ends 2017) |
-| `nmme/spear` | ccsr | precip, temp, sst | split streams, `single_year_fetch` |
-| `nmme/spearb` | ccsr | sst | |
-| `nmme/cansipsic4` | ccsr | precip, temp, sst | |
+| `nmme/cfsv2` | `iri` (opendap) | precip, temp, sst | IRI only (CCSR does not serve CFSv2). 1° global; split+append hindcast [1982-2011] / forecast [2011-now]; targeted precip rate converted to seasonal `mm`; 24 populated members preserved (4 all-NaN trailing slots removed) |
+| `nmme/ccsm4` | `iri` (opendap), `ccsr` | precip, temp, sst | IRI: one combined series 1982-now. CCSR: `single_year_fetch`; native names pr/tas/tos |
+| `nmme/cesm1` | `iri` (opendap), `ccsr` | precip, temp, sst | IRI: one combined series 1982-now. CCSR: `single_year_fetch`; hindcast [1982-2026], forecast [2017-now] |
+| `nmme/geoss2s` | `iri` (opendap), `ccsr` | precip, temp, sst | split streams on both; forecast M=10, hindcast M=4 (ends 2017); no start after Oct 2026 (GEOS-S2S-2 retired) |
+| `nmme/spear` | `iri` (opendap), `ccsr` | precip, temp, sst | split streams on both; IRI has every monthly start 2020-12..2026-10, CCSR's forecast stream has gaps |
+| `nmme/spearb` | `ccsr` | sst | |
+| `nmme/cansipsic4` | `iri` (opendap), `ccsr` | precip, temp, sst | split streams on both (IRI split at 2024-06/07); SST is Kelvin on IRI |
+
+**Routes.** The NMME models are served by two hosts that both receive the NMME delivery: the IRI Data Library (no login for these datasets) and Columbia's CCSR, which mirrors the IRI ingest. Checked on the December 2026 cycle, the starts were on IRI the morning of the 8th (the NMME delivery day) while CCSR still ended at November; CCSR lagged a day or more in November as well. The catalog therefore sets `default_source: iri`, which is what `fetch(source="auto")` takes; `source="ccsr"` pins the mirror. Data fetched through a route other than the entry's own (`ccsr` for these entries) is cached under `<product>@<source>`. `catalog.sources("nmme/ccsm4")` lists the routes. Neither host serves CFSv2 except IRI, and neither has a GEOSS2S or SPEAR start after October 2026 (see the `default_source` comments in `catalog.yaml`).
 
 Deprecated aliases (emit `DeprecationWarning`, resolve to base products): `nmme/cfsv2-forecast`, `nmme/ccsm4-iri`, `nmme/ccsm4-hindcast`, `nmme/geoss2s-forecast`, `nmme/geoss2s-hindcast`, `nmme/cesm1-hindcast`, `nmme/spear-hindcast`, `nmme/spearb-hindcast`, `nmme/cansipsic4-hindcast`.
 

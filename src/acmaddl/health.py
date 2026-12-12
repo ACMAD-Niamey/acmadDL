@@ -9,7 +9,7 @@ def _utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def check_product(product, probe_remote=False, variable=None):
+def check_product(product, probe_remote=False, variable=None, source="auto"):
     """Return health status for one catalog product.
 
     Pass ``variable`` to also check that the product can serve it. A variable
@@ -18,10 +18,15 @@ def check_product(product, probe_remote=False, variable=None):
     ``remote``/``transient`` outage, which is the distinction a caller needs to
     decide between "deselect this product" and "retry later". It is answerable
     from the catalog alone, so it never costs a remote probe.
+
+    ``source`` names the route to check for a product served by more than one
+    host ("auto" = the route ``fetch()`` takes by default). The result carries
+    the route under ``"source"``.
     """
     # catalog.get() resolves the config and, for deprecated/alias products,
     # emits the DeprecationWarning (single source of truth — see catalog.info).
-    config = catalog.get(product)
+    config = catalog.get(product, source)
+    route = config.get("source_name")
 
     if variable is not None:
         try:
@@ -56,12 +61,13 @@ def check_product(product, probe_remote=False, variable=None):
     return {
         "product": product,
         "adapter": adapter_name,
+        "source": route,
         "checked_at": _utc_now(),
         **result,
     }
 
 
-def check_all_products(probe_remote=False, variable=None):
+def check_all_products(probe_remote=False, variable=None, source="auto"):
     """Return health status for all catalog products.
 
     ``variable`` is threaded through to :func:`check_product`, so this doubles
@@ -71,9 +77,9 @@ def check_all_products(probe_remote=False, variable=None):
     for product in catalog.list_products():
         try:
             statuses.append(check_product(product, probe_remote=probe_remote,
-                                          variable=variable))
+                                          variable=variable, source=source))
         except Exception as e:
-            config = catalog.get(product)
+            config = catalog.get(product, source)
             statuses.append(
                 {
                     "product": product,

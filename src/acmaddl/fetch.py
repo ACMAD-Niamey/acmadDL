@@ -220,7 +220,8 @@ def fetch(product, variable, init=None, target=None, region=None,
           max_retries=3, retry_backoff=1.0, request_interval=0.0,
           reforecast=False, boundary="center", region_buffer=1.5,
           year_index=False, seasonal=None, grid_res=None, regrid_to=None,
-          months=None, degenerate_attempts=1, forecast_type=None):
+          months=None, degenerate_attempts=1, forecast_type=None,
+          source="auto"):
     """Fetch, normalize, and optionally save climate data.
 
     init names the forecast issuance. Seasonal products take a month
@@ -296,6 +297,17 @@ def fetch(product, variable, init=None, target=None, region=None,
     with the given issuance instead of the forecast itself. Currently
     honoured by the CDS adapter's s2s-forecasts branch.
 
+    source="auto" (default): which route to fetch the product through, for
+    products the catalog lists under more than one host (the NMME models are
+    served by both the IRI Data Library and Columbia's CCSR mirror). "auto"
+    takes the catalog's `default_source`, chosen as the host that publishes a
+    cycle's starts first (IRI for the NMME set: the starts are there on the
+    NMME delivery day, CCSR mirrors them a day or more later and has gaps).
+    Any name from `catalog.sources(product)` pins a route, e.g. source="ccsr".
+    Routes other than the entry's own are cached under their own key
+    (`<product>@<source>`), so data from two hosts never share a cache entry.
+    A product with one route ignores the parameter unless the name is wrong.
+
     forecast_type=None (default): use the product's catalog value. For
     c3s/ecmwf-s2s that is "perturbed_forecast", which returns ONLY the
     perturbed members and excludes the control run — so an ensemble mean over
@@ -337,7 +349,19 @@ def fetch(product, variable, init=None, target=None, region=None,
     _set_nuthatch_verbosity(verbose)
     _log(verbose, f"fetch start: product={product}, variable={variable}")
 
-    config = dict(catalog.get(product))
+    # catalog.get() already takes the product's default route; only an explicit
+    # source is passed through (so the one-argument form keeps working).
+    config = dict(catalog.get(product) if source in (None, catalog.AUTO_SOURCE)
+                  else catalog.get(product, source))
+    # Routes other than the entry's own get their own cache key: the same
+    # product from a different host is different data (members, units, gaps).
+    # The entry's own route keeps the bare product id so nothing already cached
+    # is orphaned.
+    route = config.get("source_name")
+    routes = config.get("sources") or [route]
+    cache_product = product if route in (None, routes[0]) else f"{product}@{route}"
+    if len(routes) > 1:
+        _log(verbose, f"fetch route: {route} (cache key {cache_product!r})")
     # Capability check first: a variable the product doesn't carry is a static
     # catalog fact, so it must fail here — typed, and before a byte crosses the
     # network — rather than as a bare KeyError from inside whichever adapter
@@ -579,7 +603,7 @@ def fetch(product, variable, init=None, target=None, region=None,
                 # byte-identical (existing callers / mocks that pin the signature are untouched)
                 extra = {"reject_degenerate": True} if want_reject else {}
                 raw = _fetch_raw_cached(
-                    product, variable, config, date_range, fetch_bbox,
+                    cache_product, variable, config, date_range, fetch_bbox,
                     init_months=tuple(config.get("init_months", [])),
                     init_date=cache_init_date,
                     target_months=cache_target_months, **extra,

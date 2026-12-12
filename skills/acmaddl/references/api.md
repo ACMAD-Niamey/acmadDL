@@ -13,7 +13,8 @@ def fetch(product, variable, init=None, target=None, region=None,
           max_retries=3, retry_backoff=1.0, request_interval=0.0,
           reforecast=False, boundary="center", region_buffer=1.5,
           year_index=False, seasonal=None, grid_res=None, regrid_to=None,
-          months=None, degenerate_attempts=1)
+          months=None, degenerate_attempts=1, forecast_type=None,
+          source="auto")
     -> xr.Dataset
 ```
 
@@ -42,6 +43,7 @@ def fetch(product, variable, init=None, target=None, region=None,
 | `grid_res` | float \| None | Regrid onto a regular lat/lon grid at this resolution spanning `region` (via `.interp`). Requires `region`. Mutually exclusive with `regrid_to`. |
 | `regrid_to` | xr.DataArray \| None | Regrid onto this array's `lat`/`lon` coordinates. |
 | `months` | list[int] \| None | Restrict an **observational** fetch to these calendar months (1-12). Rejected alongside `init` (which already names the issuance). For HTTP products stored one file per `(year, month)` it prunes the **download** (a 4-month season over 45 years is 180 files, not 540); for whole-file OPeNDAP it prunes only the result. Reuses the `init_months` cache slot, so it does not invalidate existing cache. Can pair with `seasonal="mean"` (average the selected months) in place of `target`. |
+| `source` | str = `"auto"` | The host route for a product the catalog serves from more than one place (the NMME models: IRI Data Library and Columbia's CCSR mirror). `"auto"` takes the entry's `default_source`, the host that publishes a cycle's starts first (IRI for the NMME set). A name from `catalog.sources(product)` pins a route, e.g. `"ccsr"`. Routes other than the entry's own are cached under `<product>@<source>`, so data from two hosts never share a cache entry. A wrong name raises `ValueError`; single-route products accept only their own name or `"auto"`. |
 | `degenerate_attempts` | int = 1 | **Opt-in** zero-fill/truncation guard for the general fetch path. Default `1` = **no validation** (behaviour unchanged). `>1` enables it: a cache-miss response is validated in `_fetch_raw` before being memoized, a cache **hit** is re-validated (catching entries poisoned before the guard existed), and a `DegenerateResponseError` triggers a cache-bypass retry up to this many attempts. See the caveat below — most fetches are **not** auto-protected. |
 
 **`degenerate_attempts` — what is and isn't protected.** The guard on the *general* path is opt-in: with the default `degenerate_attempts=1` acmaddl does **not** validate any adapter's response against silent zero-fill/truncation. Pass `degenerate_attempts>1` to enable validation + cache-bypass retries for a fetch you don't trust (e.g. a large OPeNDAP pull). The **exception** is the OPeNDAP *observational chunk* path (`obs/ersst-v5`, `obs/cmap`): there the guard is **always on** and stricter (rejects all-NaN chunks too), independent of `degenerate_attempts`. Do not assume universal protection.
@@ -77,7 +79,7 @@ Current year is used when `year` is None; the end date is the last day of the en
 ```python
 def assemble(roster, variable, *, init, target, region=None, grid_res=None,
              regrid_to=None, seasonal=None, range_index=2, cache=True,
-             verbose=True, boundary="cover")
+             verbose=True, boundary="cover", source="auto")
     -> dict[str, tuple[xr.DataArray, xr.DataArray]]
 ```
 
@@ -139,7 +141,8 @@ Returns the same type as `data` with `lat`/`lon` replaced by `dim`; output **mir
 - `catalog.list_products(include_deprecated=True) -> list[str]` — all catalog product ids; `include_deprecated=False` filters aliases and date-deprecated entries.
 - `catalog.variables(product_name) -> list[str]` — the variable names a product declares, in catalog order.
 - `catalog.require_variable(product_name, variable, config=None)` — raises `VariableNotSupported` unless the product declares `variable`. Pass an already-resolved `config` to reuse it (and avoid re-emitting an alias `DeprecationWarning`). Used by `fetch()` and by `assemble()`'s roster precheck.
-- `catalog.info(product_name) -> dict` (alias: `catalog.get`) — resolved config for a product. Follows `alias_of` chains (emitting `DeprecationWarning`), adds a computed `deprecated` bool (from `deprecated_after` vs today). Raises `KeyError` for unknown products. Config keys of interest: `adapter`, `variables` (each with `native_name`, `units`, `target_units`, optional `accumulated`, `fill_value`, `season_total_conversion`), `grid`, `hindcast`/`forecast` ranges, `drop_empty_members`, `member_reduce`, `request_interval`, `max_workers`.
+- `catalog.sources(product_name) -> dict` — the routes a product can be fetched through, `{source_name: adapter}`; the first key is the entry's own route. `catalog.default_source(product_name) -> str` is the route `source="auto"` takes.
+- `catalog.info(product_name, source="auto") -> dict` (alias: `catalog.get`) — resolved config for a product through the named route (`"auto"` = `default_source`). The result carries `source_name` (route taken), `sources` (all route names) and `default_source`. Follows `alias_of` chains (emitting `DeprecationWarning`), adds a computed `deprecated` bool (from `deprecated_after` vs today). Raises `KeyError` for unknown products. Config keys of interest: `adapter`, `variables` (each with `native_name`, `units`, `target_units`, optional `accumulated`, `fill_value`, `season_total_conversion`), `grid`, `hindcast`/`forecast` ranges, `drop_empty_members`, `member_reduce`, `request_interval`, `max_workers`.
 
 ## Exceptions (`acmaddl.errors`)
 
