@@ -309,6 +309,10 @@ nmme/geoss2s:
   # append_streams): 2017 routes to the forecast stream and the lone 2017-01
   # hindcast start is unreachable, as on the CCSR route. No start after October
   # 2026 on either host: GEOS-S2S-2 was retired in 2026.
+  # RETIRED (acmadDL #31): GMAO discontinued GEOS-S2S-2 in spring 2026 and its
+  # successor GEOS-S2S-3 is not in the NMME; no new start is expected under this
+  # id. When GMAO rejoins, the successor will need its own catalog entry (new
+  # members, leads and paths); do not extend this one.
   source_name: ccsr
   default_source: iri
   sources:
@@ -1830,6 +1834,11 @@ nmme/spear:
   # every month present; the CCSR forecast stream has gaps (60 of 71 starts). The
   # streams differ in M, so they are never stitched (no append_streams); 2020-12
   # is in both and is served from the hindcast stream.
+  # ISSUANCE IS IRREGULAR (acmadDL #31): GFDL announced in July 2025 that it
+  # contributes to the NMME four times a year (Jan, Apr, Jul, Oct); the November
+  # and December 2026 starts never arrived on either host. A packer should drop a
+  # missing SPEAR start rather than fail, and there is no provider outlet to fall
+  # back on.
   source_name: ccsr
   default_source: iri
   sources:
@@ -1971,6 +1980,46 @@ nmme/cansipsic4:
         forecast_members: 40
         hindcast_members: 40
         hindcast_range: [1990, 2024]
+        forecast_range: [2024, null]
+    # ECCC's own outlet, the MSC Datamart: the same CanSIPS-IC4 runs, posted on the
+    # last day of the month before the start (30 Nov 12:36 UTC for the Dec 2026
+    # start), eight days before the NMME delivery day. Not the default because
+    # the archive has no start for 2021-01..2024-06 (the hindcast is 1990-2020,
+    # the IC4 forecasts begin 2024-07; the 2023-07..2024-06 directories are the
+    # previous system with 20 members and are excluded by `forecast_from`), so a
+    # trailing-years hindcast can only come from IRI/CCSR; and the grid is on
+    # half-degree centres where the NMME copy is on integer nodes (same members
+    # in the same order, anomaly correlation 0.99 per member; not bit-identical).
+    # Use source="eccc" for the current start when IRI/CCSR do not have it yet.
+    eccc:
+      adapter: eccc_datamart
+      source_url: "https://dd.weather.gc.ca/today/model_cansips/100km"
+      single_year_fetch: null
+      split_streams: true
+      append_streams: true
+      forecast_from: "2024-07"
+      variables:
+        precip:
+          native_name: prate          # cfgrib short name inside the file
+          path_name: PrecipRate_Sfc   # the {Var}_{Level} token in the file name
+          units: "kg m-2 s-1"
+          target_units: "mm/day"
+        temp:
+          native_name: avg_2t
+          path_name: AirTemp_AGL-2m
+          units: K
+          target_units: C
+        sst:
+          native_name: avg_sst
+          path_name: WaterTemp_Sfc
+          units: K
+          target_units: K
+      grid:
+        lat_res: 1.0
+        lon_res: 1.0
+        forecast_members: 40
+        hindcast_members: 40
+        hindcast_range: [1990, 2020]
         forecast_range: [2024, null]
 
 nmme/cansipsic4-hindcast:
