@@ -158,3 +158,31 @@ def test_an_empty_selection_warns_and_names_the_source_convention():
     with pytest.warns(UserWarning, match=r"0\.\.360|-180\.\.180"):
         out = select_lon(ds, 100, 120)
     assert out.sizes["lon"] == 0
+
+
+def test_seam_crossing_box_on_a_0_360_source_is_delivered_sorted_in_180():
+    """The IRI NMME grids are 0..360; an Africa box (-20..55) crosses their
+    seam and select_lon concatenates 340..359 with 0..55. normalize must hand
+    that back on one monotonic -180..180 axis, as the CCSR and Datamart routes
+    (which wrap before cropping) already do -- found live on 2026-12-12 when
+    the IRI default route returned lon = [340, ..., 359, 0, ..., 55]."""
+    import numpy as np
+    import xarray as xr
+    from acmaddl.normalize import normalize
+
+    lon = np.arange(0.0, 360.0, 1.0)
+    lat = np.arange(-5.0, 6.0, 1.0)
+    ds = xr.Dataset({"prec": (("Y", "X"), np.tile(lon, (lat.size, 1)))},
+                    coords={"Y": lat, "X": lon})
+    cfg = {"variables": {"precip": {"native_name": "prec", "units": "mm/day",
+                                    "target_units": "mm/day"}}}
+    out = normalize(ds, cfg, "precip", region=[-2, 2, -20, 55])
+    got = out["lon"].values
+    assert np.all(np.diff(got) > 0), got
+    assert got[0] == -20.0 and got[-1] == 55.0 and got.size == 76
+    # the values travelled with their coordinates: cell at -20 is source cell 340
+    assert float(out["precip"].sel(lat=0, lon=-20)) == 340.0
+    assert float(out["precip"].sel(lat=0, lon=55)) == 55.0
+    # a non-seam box on the same source stays in the source's convention
+    keep = normalize(ds, cfg, "precip", region=[-2, 2, 100, 150])
+    assert keep["lon"].values[0] == 100.0 and keep["lon"].values[-1] == 150.0
