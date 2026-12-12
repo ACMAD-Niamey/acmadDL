@@ -105,6 +105,17 @@ The observations counterpart of `assemble()`: use an **observed** gridded field 
 - `seasonal="mean"` (default) averages the selected month(s) per calendar year, so the training series and the single forecast year come from the same observed product. Observations carry no init/lead.
 - The returned `forecast` is the `forecast_year` slice: `year=[forecast_year]`, `member=[0]`.
 
+## `cpc_nmme_predictor()` and `cpc_nmme_ensmean()`
+
+Ensemble-mean seasonal predictors from CPC's public NMME FTP, with no IRI/CCSR dependency (module `acmaddl.cpc_nmme`). Both return `(hindcast, forecast)` DataArrays shaped `(year, member, lat, lon)` with a singleton `member`, years = IC years, cropped to `region` and optionally interpolated onto `regrid_to` (a DataArray with `lat`/`lon`).
+
+| Function | Source | Models | Variables | Seasons |
+|---|---|---|---|---|
+| `cpc_nmme_predictor(model, variable, region, target="ASO", hindcast=(1991, 2020), forecast_year=2026, regrid_to=None, ic=None)` | CPT text files, pre-aggregated to the season (ACMAD's own inputs, bit-identical) | `cfsv2`, `cmc1`, `cmc2`, `nasa`, `ncar_ccsm4`, `ncar_cesm1`, `nmme` | `sst`, `precip`, `tmp2m` (`temp`) | any season starting 1–6 months after the IC month `ic` (name or number; default the month before the season) |
+| `cpc_nmme_ensmean(model, variable, region, init, target, hindcast=(1991, 2020), regrid_to=None)` | netCDF monthly ensemble means, one file per start year (about 3 MB each) | `NCAR_CCSM4`, `NCAR_CESM1`, `CFSv2`, `CanESM5`, `GEM5.2_NEMO` (aliases `ccsm4`, `cesm1`, `cfsv2`, `cmc1`, `cmc2`) | `precip` (mm/day), `temp` (C), `sst` (K, surface temperature) | any season within the twelve target months of the start `init` ("YYYY-MM") |
+
+Results pickle under `~/.nuthatch/acmaddl/cpc_nmme/`.
+
 ## `zonal()`
 
 ```python

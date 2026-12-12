@@ -23,7 +23,11 @@ MULTI = sorted(k for k, v in _catalog.items()
 
 def test_the_nmme_set_declares_an_iri_route_with_iri_as_default():
     for p in ("nmme/ccsm4", "nmme/cesm1", "nmme/geoss2s", "nmme/spear", "nmme/cansipsic4"):
-        assert catalog.sources(p) == {"ccsr": "ccsr", "iri": "opendap"}, p
+        routes = catalog.sources(p)
+        assert routes["ccsr"] == "ccsr" and routes["iri"] == "opendap", p
+        # CanSIPS-IC4 alone has a provider outlet (ECCC's Datamart, see #31)
+        extra = {"eccc"} if p == "nmme/cansipsic4" else set()
+        assert set(routes) == {"ccsr", "iri"} | extra, p
         assert catalog.default_source(p) == "iri", p
     assert catalog.sources("nmme/cfsv2") == {"iri": "opendap"}
     assert catalog.default_source("nmme/cfsv2") == "iri"

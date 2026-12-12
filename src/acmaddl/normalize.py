@@ -260,6 +260,25 @@ def select_lon(ds, lon_w, lon_e, lon_name="lon"):
     return out
 
 
+def _monotonic_lon(ds, lon_name="lon"):
+    """Deliver a seam-crossing selection on one monotonic axis.
+
+    ``select_lon`` answers a box that crosses a 0..360 source's seam (Africa,
+    -20..55, on the IRI NMME grids) by concatenating the two sides, which
+    leaves the axis as 340..359 followed by 0..55. The CCSR and Datamart
+    routes wrap longitude to -180..180 before cropping and so never do this;
+    the contract is route-independent, so wrap and sort here. A selection
+    that is already monotonic (any non-seam box, any -180..180 source, a
+    full-globe request) is returned untouched, in its source's convention.
+    """
+    if lon_name not in ds.dims or ds.sizes[lon_name] < 2:
+        return ds
+    lon = ds[lon_name].values
+    if np.all(np.diff(lon) > 0) or np.all(np.diff(lon) < 0):
+        return ds
+    return ds.assign_coords({lon_name: (((lon + 180.0) % 360.0) - 180.0)}).sortby(lon_name)
+
+
 def sanitize_for_netcdf(ds):
     """Return a copy that round-trips cleanly through ``to_netcdf`` (netCDF4 engine).
 
@@ -458,6 +477,7 @@ def normalize(ds, product_config, variable, region=None, geometry=None,
             lon_w, lon_e = lon_w - r_lon, lon_e + r_lon
         ds = ds.sel(lat=slice(lat_s, lat_n))
         ds = select_lon(ds, lon_w, lon_e)
+        ds = _monotonic_lon(ds)
 
     for coord, attr in [("lat", "Y"), ("lon", "X"), ("time", "T"), ("init_time", "T")]:
         if coord in ds.coords:
