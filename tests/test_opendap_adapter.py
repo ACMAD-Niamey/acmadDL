@@ -404,3 +404,54 @@ def test_a_size_split_actually_issues_more_requests(monkeypatch):
     _load_obs_chunks(ds, "sst", 1991, 1993, 5, verbose=False, label="test",
                      max_values=8)
     assert len(calls) == 18, f"expected 18 two-step requests, got {len(calls)}"
+
+
+def _seam_ds_with_leads(years, month_init, n_members=2):
+    """IRI-shaped (S, L, M, Y, X) dataset on a 0..360 longitude axis that has
+    cells on both sides of the prime meridian, so a -2..2 request crosses the
+    seam and select_lon concatenates two slices."""
+    s = np.array([(y - 1960) * 12 + (month_init - 1) for y in years], dtype=float)
+    L = np.arange(0.5, 10.5, 1.0)
+    M = np.arange(1, n_members + 1, dtype=float)
+    lat = np.arange(-2, 3, 1.0)
+    lon = np.array([0.0, 1.0, 2.0, 357.0, 358.0, 359.0])
+    data = np.ones((len(s), len(L), len(M), len(lat), len(lon)), dtype="float32")
+    ds = xr.Dataset({"prec": (["S", "L", "M", "Y", "X"], data)},
+                    coords={"S": s, "L": L, "M": M, "Y": lat, "X": lon})
+    ds["S"].attrs["units"] = "months since 1960-01-01"
+    return ds
+
+
+def test_eager_empty_keeps_dims_coords_and_attrs():
+    from acmaddl.adapters.opendap import _eager_empty
+    ds = _seam_ds_with_leads([2023], 7).isel(S=slice(0, 0))
+    out = _eager_empty(ds)
+    assert dict(out.sizes) == dict(ds.sizes)
+    assert isinstance(out["prec"].data, np.ndarray) and out["prec"].shape[0] == 0
+    assert out["S"].attrs["units"] == "months since 1960-01-01"
+    np.testing.assert_array_equal(out["X"].values, ds["X"].values)
+
+
+def test_append_streams_empty_segment_survives_seam_region_and_lead_reduction(monkeypatch):
+    """CanSIPS-IC4's 2024 split year: the hindcast stream has no July 2024
+    start, so the hindcast segment of a (2024, 2024) request is empty. Live
+    against IRI (2026-12-12) that empty, lazily-backed segment broke
+    select_lon's seam concat ("conflicting sizes for dimension 'M'") before
+    the lead reduction was reached. The segment is now rebuilt eagerly right
+    after the S filter; the stitched result must carry the forecast start only,
+    with the leads collapsed."""
+    from acmaddl.adapters import opendap as opendap_mod
+    from acmaddl.adapters.opendap import OPeNDAPAdapter
+
+    def fake_open(url, **kw):
+        if "HINDCAST" in url:
+            return _seam_ds_with_leads([2023], 7)     # nothing for 2024
+        return _seam_ds_with_leads([2024], 7)
+
+    monkeypatch.setattr(opendap_mod.xr, "open_dataset", fake_open)
+    cfg = dict(_SPLIT_CFG, append_streams=True, init_months=[7], target_lead_months=[1, 2],
+               grid={"hindcast_range": [1990, 2024], "forecast_range": [2024, None]})
+    out = OPeNDAPAdapter().fetch_data(cfg, "precip", date_range=(2024, 2024), region=[-1, 1, -2, 2])
+    assert out.sizes["S"] == 1 and "L" not in out.dims
+    assert set(out["prec"].dims) == {"S", "M", "Y", "X"}
+    assert out.sizes["X"] == 5                      # 357..359 and 0..2 both kept

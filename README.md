@@ -156,7 +156,7 @@ empty trailing slots exposed by the upstream endpoint.
 
 | Product | Model / system | Host (`source=`, default first) | Adapter | Variables | Cadence | Members (F/H) | Hindcast | Forecast |
 |---|---|---|---|---|---|---|---|---|
-| `nmme/cansipsic4` | ECCC CanSIPS-IC4 | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 40 / 40 | 1990–2024 | 2024–present |
+| `nmme/cansipsic4` | ECCC CanSIPS-IC4 | IRI Data Library (`iri`), Columbia CCSR (`ccsr`), ECCC MSC Datamart (`eccc`: posted the day before the month starts, 8 days ahead of NMME; hindcast 1990–2020 and starts from 2024-07 only; half-degree cell centres) | `opendap` / `ccsr` / `eccc_datamart` | precip, temp, sst | monthly | 40 / 40 | 1990–2024 | 2024–present |
 | `nmme/ccsm4` | NCAR/COLA CCSM4 | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 10 / 10 | 1982–2026 | 2014–present |
 | `nmme/cesm1` | NCAR CESM1 | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 10 / 10 | 1982–2026 | 2017–present |
 | `nmme/geoss2s` | NASA GEOS-S2S | IRI Data Library (`iri`), Columbia CCSR (`ccsr`) | `opendap` / `ccsr` | precip, temp, sst | monthly | 10 / 4 | 1981–2017 | 2019–Oct 2026 |

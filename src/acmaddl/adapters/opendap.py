@@ -130,6 +130,27 @@ def _load_obs_chunks(ds, variable, y0, y1, max_years, verbose, label,
     return xr.concat(chunks, dim="time") if len(chunks) > 1 else chunks[0]
 
 
+def _eager_empty(ds):
+    """Rebuild a Dataset with no init times as a plain numpy-backed Dataset.
+
+    An OPeNDAP-backed dataset whose S axis was filtered down to nothing keeps
+    its lazy arrays, and those desync from the declared dims under the later
+    reductions and concats (a 0-length outer dim leaves the underlying data
+    5-D after L is reduced to 4-D, and select_lon's concat of two longitude
+    slices raises on the member dim). Confirmed against the live IRI endpoint
+    on the CanSIPS-IC4 2024 split year: the hindcast segment has no July 2024
+    start. An empty segment carries no data, so replace it with an eager empty
+    Dataset of the same dims and coords before anything else touches it.
+    """
+    data_vars = {name: (var.dims, np.empty(var.shape, dtype=var.dtype))
+                 for name, var in ds.data_vars.items()}
+    coords = {name: ds[name].values for name in ds.coords}
+    out = xr.Dataset(data_vars, coords=coords)
+    for name in ds.coords:
+        out[name].attrs = dict(ds[name].attrs)
+    return out
+
+
 class OPeNDAPAdapter(AdapterBase):
     def health_check(self, product_config, probe_remote=False):
         url = product_config.get("source_url")
@@ -324,6 +345,8 @@ class OPeNDAPAdapter(AdapterBase):
                 if verbose:
                     n = int(mask.sum())
                     print(f"[acmaddl:opendap] filtered S to {n} init times")
+                if ds.sizes.get("S", 1) == 0:
+                    ds = _eager_empty(ds)
         # IRIDL observational monthly axis: T is "months since YYYY-MM-DD" (a
         # non-CF encoding xarray cannot decode, same as NMME's S). Decode it to
         # real monthly timestamps and expose as `time`, so the year-slice /
@@ -417,29 +440,14 @@ class OPeNDAPAdapter(AdapterBase):
             # A stream segment can legitimately have zero init times after the S
             # filter above -- e.g. under the cfsv2 boundary-year overlap (see
             # _resolve_streams / catalog.yaml), the FORECAST segment for a
-            # Jan-init request has no Jan-2011 init at all, so mask.sum() == 0.
-            # CONFIRMED against the live IRI endpoint: reducing L via `.isel`/
-            # `.sel(...).mean("L")` over a 0-length S dim leaves the lazy
-            # netCDF4/OPeNDAP-backed array's *actual* underlying data 5-D even
-            # though the resulting Dataset's declared `.dims`/`.sizes` correctly
-            # report L as dropped (4-D) -- a metadata/lazy-array desync specific
-            # to a 0-length outer dim that only manifests when xr.concat later
-            # forces materialization (`ValueError: ... 4 dimension(s) ... 5
-            # dimension(s)`), not from `.sizes` alone. A numpy-backed dataset
-            # does not reproduce this. Since an empty (S=0) segment carries no
-            # real data regardless of transformation, sidestep the lazy backend
-            # entirely: rebuild it as a genuinely empty, eager (numpy-backed)
-            # Dataset with the post-reduction dims/shape, so concat sees a real
-            # 4-D array rather than a mislabeled lazy one.
+            # Jan-init request has no Jan-2011 init at all. Such a segment was
+            # rebuilt eagerly right after the S filter (_eager_empty), so the
+            # lead reduction below works on it like on any numpy array and
+            # yields the 4-D shape the populated segment has. L goes even when no
+            # lead matched: the segment holds nothing, and the populated segment
+            # it is stitched to has had L reduced.
             if ds.sizes.get("S", 1) == 0:
-                data_vars = {}
-                for name, var in ds.data_vars.items():
-                    dims = tuple(d for d in var.dims if d != "L")
-                    shape = tuple(ds.sizes[d] for d in dims)
-                    data_vars[name] = (dims, np.empty(shape, dtype=var.dtype))
-                non_l_dims = {d for v in data_vars.values() for d in v[0]}
-                coords = {d: ds[d].values for d in non_l_dims if d in ds.coords}
-                ds = xr.Dataset(data_vars, coords=coords)
+                ds = ds.mean("L")
             elif sel_L:
                 idx_L = [int(np.argmin(np.abs(avail_L - lt))) for lt in sel_L]
                 ds = ds.isel(L=idx_L).mean("L").load()
