@@ -63,7 +63,7 @@ catalog.info("nmme/cfsv2")   # full config: variables, grid, streams, adapter
 - `months=[6,7,8,9]`: restrict an **observational** fetch to those calendar months (rejected with `init`); for one-file-per-(year,month) HTTP products it prunes the download, not just the result.
 - `degenerate_attempts=1` (default): the zero-fill/truncation guard on the general path is **opt-in** — pass `>1` to validate + retry a fetch you don't trust. OPeNDAP-obs products (`obs/ersst-v5`, `obs/cmap`, `obs/oisst-v2-highres`) validate always. Do not assume universal protection.
 - `init=[...]`: a **sequence** of `"YYYY-MM-DD"` dates — only for issuance-keyed products (CHIRPS-GEFS); stacks on `init_time`.
-- `source="auto"` (default): the host route for products served from more than one place — the NMME models come from the IRI Data Library (`"iri"`, where a cycle's starts appear first) or Columbia's CCSR mirror (`"ccsr"`, a day or more later, with gaps). `"auto"` is the catalog's `default_source`; `catalog.sources(product)` lists the names. Alternate routes cache under `<product>@<source>`.
+- `source="auto"` (default): the host route for products served from more than one place — the NMME models come from the IRI Data Library (`"iri"`, where a cycle's starts appear first) or Columbia's CCSR mirror (`"ccsr"`, a day or more later, with gaps). `"auto"` is the catalog's `default_source`; `catalog.sources(product)` lists the names. Alternate routes cache under `<product>@<source>`. CanSIPS-IC4 also has `"eccc"`, ECCC's own Datamart, posted eight days before the NMME hosts (1990–2020 hindcast and starts from 2024-07 only; half-degree grid).
 
 ## Multi-model assembly (feeding deepscale)
 

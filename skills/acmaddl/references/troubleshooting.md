@@ -23,6 +23,10 @@ Free account at `urs.earthdata.nasa.gov`; IMERG additionally needs the "NASA GES
 
 The NMME routes (`nmme/*` with `source="iri"`, the default, via the `opendap` adapter) need **no** login: the `.Models/.NMME` datasets are open. Only the `iridl`-adapter product below needs the key. IRI did not sunset in October 2026 as once announced; the NMME datasets are live and carry a cycle's starts a day or more before the CCSR mirror. If IRI does become unavailable, `source="ccsr"` (or `assemble(..., source="ccsr")`) switches the whole NMME set to the mirror without any other change; CFSv2 has no mirror.
 
+**CanSIPS-IC4 before the NMME delivery day.** ECCC posts the start on its Datamart on the last day of the previous month: `fetch("nmme/cansipsic4", ..., source="eccc")` reads it there (GRIB2 via cfgrib, already a dependency). The route raises for starts in 2021-01..2024-06, which Datamart does not hold; take those from `source="iri"`. Its grid is on half-degree centres, so do not mix the two routes inside one hindcast.
+
+**Both NMME hosts down.** `acmaddl.cpc_nmme_predictor` (CPT files, any season, any IC month) and `acmaddl.cpc_nmme_ensmean` (CPC's netCDF ensemble means) give ensemble-mean predictors for CCSM4, CESM1, CFSv2 and the CanSIPS components from CPC's FTP: enough for CCA and Logit, not for the member-based components.
+
 Needs `~/.pycpt_dlauth` — create an IRI account and run `cptdl.setup_dlauth("<email>")`. A missing file raises `FileNotFoundError`; an HTML response means auth failed. acmadDL writes a temporary `~/.dodsrc`. IRIDL is expected to sunset around Oct 2026 (`c3s/ecmwf-seas51c` is deprecated after 2026-04-30; successor `c3s/ecmwf-monthly`).
 
 ### ECMWF legacy MARS (S2S reforecast fallback)
