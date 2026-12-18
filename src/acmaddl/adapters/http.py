@@ -240,8 +240,16 @@ def _open_raster(url, region, variable=None, fill_value=None):
         # EMPTY_DIR: GDAL must not look for sibling/sidecar files at all.
         with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
             with rasterio.open(str(url), opener=store.opener) as src:
-                ds = xr.open_dataset(src, engine="rasterio")
-                ds = _finish_raster(ds, region, variable, fill_value)
+                raw = xr.open_dataset(src, engine="rasterio")
+                try:
+                    ds = _finish_raster(raw, region, variable, fill_value)
+                finally:
+                    # Close xarray's handle while the rasterio dataset and its
+                    # Python opener are still alive. Left to the garbage
+                    # collector, it is closed after both are gone and GDAL
+                    # segfaults a few files later (seen on Linux arm64 and
+                    # amd64 with GDAL 3.13, rasterio 1.5).
+                    raw.close()
         if store.error is not None:
             raise store.error      # a read failed but GDAL carried on
         return ds
