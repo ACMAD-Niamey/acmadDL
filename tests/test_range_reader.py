@@ -317,3 +317,31 @@ def test_range_store_counts_and_caches(server):
     with pytest.raises(FileNotFoundError):
         store.opener(store.url + ".aux.xml")
     assert len(server.requests) == 2                  # a sidecar lookup costs nothing
+
+
+def test_open_raster_closes_its_handle_before_the_dataset_goes(server, cog_dir, monkeypatch):
+    """xarray's handle on the raster is closed inside ``_open_raster``, while
+    the rasterio dataset and its opener are still open. Left to the garbage
+    collector it was closed after both were gone, and GDAL segfaulted a few
+    files into a multi-file pull (the sixth CHIRPS month, on Linux)."""
+    import gc
+    closed = []
+    real_open = xr.open_dataset
+
+    def recording_open(src, *args, **kwargs):
+        ds = real_open(src, *args, **kwargs)
+        real_close = ds._close
+
+        def close():
+            closed.append(src.closed)       # is the rasterio dataset still open?
+            if real_close is not None:
+                real_close()
+        ds.set_close(close)
+        return ds
+
+    monkeypatch.setattr(http_mod.xr, "open_dataset", recording_open)
+    for _ in range(12):
+        ds = http_mod._open_raster(f"{server.base}/fake-2000.01.cog", REGION, variable="precip")
+        assert np.isfinite(ds["precip"].values).any()      # the data was loaded before the close
+    gc.collect()
+    assert closed == [False] * 12
