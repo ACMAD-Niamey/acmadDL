@@ -440,6 +440,10 @@ def normalize(ds, product_config, variable, region=None, geometry=None,
     if fill_value is not None:
         ds[variable] = ds[variable].where(ds[variable] != fill_value)
 
+    # Added: Replace negative rainfall with zero, Rainfall form CDS have encoding artifact that make them slightly negative
+    if variable == "precip":
+        ds[variable] = ds[variable].clip(min=0, keep_attrs=True)
+
     # Optional catalog-declared multiplier, applied last of the value transforms.
     # Its use case is a source whose SIGN convention differs from acmaddl's, not
     # a unit change: ERA5(-Land) serves potential evaporation as a negative
@@ -497,7 +501,10 @@ def normalize(ds, product_config, variable, region=None, geometry=None,
                   and ds.sizes["lead_time"] == len(product_config["leadtime_month"])):
                 weights = _season_month_day_counts(
                     ds["init_time"], product_config["target_range"], ds["lead_time"])
-                ds[variable] = (ds[variable] * weights).sum("lead_time", keep_attrs=True)
+                # ds[variable] = (ds[variable] * weights).sum("lead_time", keep_attrs=True)
+                # Handle missing season, by default it bring values to 0
+                ds[variable] = (ds[variable] * weights).sum("lead_time", keep_attrs=True, min_count=ds.sizes["lead_time"])
+
             else:
                 # Daily CDS leads have already been deaccumulated to one value
                 # per 24 h; summing those values gives the target accumulation.
